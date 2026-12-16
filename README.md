@@ -63,9 +63,9 @@ ASCII 导出调用的是 `Document.ExportASCII`：Layout 为 `(路径, sections=
 
 ## Cursor Skill
 
-仓库内技能：[`.cursor/skills/pads-mcp/SKILL.md`](.cursor/skills/pads-mcp/SKILL.md)。
+仓库内技能：[`.cursor/skills/pads/SKILL.md`](.cursor/skills/pads/SKILL.md)（显示名 **PADS MCP**，斜杠命令 `/pads`）。
 
-在 Cursor **Agent** 对话里用 `/pads-mcp` 或写「用 pads MCP …」，Agent 会按该 skill 只走 MCP 服务器 `pads`（先 `pads_status`，再 `search_tools` / 具体工具）。把该目录复制到 `%USERPROFILE%\.cursor\skills\pads-mcp\` 后，任意工程对话都能调用。
+在 Cursor **Agent** 对话里用 `/pads` 或写「用 PADS MCP …」，Agent 会按该 skill 只走 MCP 服务器 `pads`（先 `pads_status`，再 `search_tools` / 具体工具）。把该目录复制到 `%USERPROFILE%\.cursor\skills\pads\` 后，任意工程对话都能调用；旧的 `pads-mcp` 技能目录可删掉以免重复。
 
 ## 没有照搬的部分
 
