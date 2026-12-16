@@ -115,9 +115,31 @@ def test_server_registers_tools():
     assert "logic_draw" in names
     assert "search_tools" in names
     assert "layout_live_components" in names
+    assert "logic_live_parts" in names
+    assert "logic_live_pins" in names
     assert "layout_add_keepout" in names
     assert "mgc_get_stackup" in names
     assert len(names) >= 120
+
+
+def test_logic_live_parts_falls_back_to_ascii():
+    service = _service()
+    service.logic_draw(
+        [{"ref": "R1", "part_type": "RES", "x": 10, "y": 20, "rotation": 0, "sheet": "1"}],
+        [{"name": "N1", "pins": ["R1.1", "R1.2"]}],
+    )
+    listed = service.list_logic_parts()
+    assert listed["via"] == "ascii"
+    assert listed["parts"][0]["x"] == 10
+    assert listed["parts"][0]["y"] == 20
+    live = service.live_logic_parts()
+    assert live["via"] == "ascii"
+    assert live["count"] == 1
+    one = service.get_logic_part("R1")
+    assert one["via"] == "ascii"
+    assert one["x"] == 10
+    pins = service.live_logic_pins("R1")
+    assert pins.get("unsupported") is True or pins.get("via") == "ascii"
 
 
 def test_keepout_pour_sheets_and_live_fallback():

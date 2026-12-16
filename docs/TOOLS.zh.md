@@ -1,6 +1,6 @@
 # PADS MCP 工具一览（中文）
 
-共 **140** 个工具。坐标单位为**毫米**，Y 向上。
+共 **142** 个工具。坐标单位为**毫米**，Y 向上。
 
 英文版见 [TOOLS.md](TOOLS.md)。对话里可先调用 `search_tools` / `list_tool_categories` / `get_category_tools`。
 `search_tools` 也认 KiCad 别名（例如 `route_trace` → `layout_route`）。
@@ -12,7 +12,7 @@
 | `discovery` | 5 |
 | `session` | 8 |
 | `project` | 19 |
-| `schematic` | 12 |
+| `schematic` | 14 |
 | `schematic_hierarchy` | 5 |
 | `board` | 16 |
 | `component` | 18 |
@@ -35,7 +35,7 @@
 - **routing**：`layout_list_nets`, `layout_get_net`, `layout_region`, `layout_route`, `layout_route_diff_pair`, `layout_unroute`, `layout_autoroute`, `router_autoroute`, `layout_check`
 - **library**：`list_part_types`, `get_part_type`, `list_decals`, `list_symbols`, `create_symbol`, `create_decal`, `pads_list_libraries`
 - **export**：`export_ascii`, `export_netlist`, `export_bom`, `export_pos`, `export_gerber`, `export_drill`, `export_pdf`, `export_dxf`, `layout_export_netlist_com`, `layout_export_rules_com`
-- **live**：`pads_status`, `layout_live_components`, `layout_live_nets`, `layout_live_layers`, `layout_select`, `layout_integrity`
+- **live**：`pads_status`, `layout_live_components`, `layout_live_nets`, `layout_live_layers`, `logic_live_parts`, `logic_live_pins`, `layout_select`, `layout_integrity`
 - **router**：`router_status`, `router_open`, `router_autoroute`, `router_run_drc`, `router_get_errors`, `router_unroute`, `router_list_strategies`, `router_set_strategy`, `layout_autoroute`
 
 ## 工具明细
@@ -248,7 +248,7 @@
 
 - 签名：`router_open(path: str, no_lock: bool = False) -> dict`
 
-### schematic（12）
+### schematic（14）
 
 #### `logic_list_parts`
 
@@ -260,7 +260,21 @@
 
 读取单个原理图器件。
 
-- 签名：`logic_get_part(ref: str) -> dict`
+-
+#### `logic_live_parts`
+
+从 PowerLogic COM 读取原生原理图门级坐标（Gate.PositionX/Y，毫米）。无 COM 时回退 ASCII 缓存。
+
+- 签名：`logic_live_parts(sheet: str | None = None) -> dict`
+- 别名：`live_logic_components`
+
+#### `logic_live_pins`
+
+从 PowerLogic COM 读取原理图管脚坐标。可选 ref 过滤单个器件。
+
+- 签名：`logic_live_pins(ref: str | None = None) -> dict`
+
+ 签名：`logic_get_part(ref: str) -> dict`
 
 #### `logic_list_nets`
 

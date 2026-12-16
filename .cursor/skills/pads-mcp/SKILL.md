@@ -50,9 +50,9 @@ Do not use other EDA MCP servers (for example KiCad) for PADS tasks.
 | Need | Start with |
 | --- | --- |
 | Connectivity | `pads_status` |
-| Live COM queries | `layout_live_components`, `layout_live_nets`, `layout_live_layers`, `layout_select` |
+| Live COM queries | `layout_live_components`, `layout_live_nets`, `layout_live_layers`, `logic_live_parts`, `logic_live_pins`, `layout_select` |
 | Open / save | `logic_open`, `layout_open`, `logic_save`, `layout_save` |
-| Schematic parts / nets | `logic_list_parts`, `logic_place_part`, `logic_wire`, `logic_draw` |
+| Schematic parts / nets | `logic_list_parts`, `logic_get_part`, `logic_place_part`, `logic_wire`, `logic_draw` |
 | Board outline / stackup / keepout | `layout_set_outline`, `layout_add_keepout`, `mgc_get_stackup` |
 | Place / move parts | `layout_list_components`, `layout_place_component`, `layout_move_component` |
 | Route / unroute | `layout_route`, `layout_route_diff_pair`, `layout_unroute` |
