@@ -22,6 +22,7 @@ from pads_mcp.ascii.layout_doc import LayoutDoc
 from pads_mcp.ascii.logic_doc import LogicDoc
 from pads_mcp.com.memory import MemorySession
 from pads_mcp.errors import PadsError, TransactionError
+from pads_mcp.units import to_mm
 
 # PADS VX.2.3 type library: ppcbUnitMetric and plogUnitMetric are both 4.
 UNIT_MM = int(os.environ.get("PADS_COM_UNIT_MM", "4"))
@@ -270,6 +271,106 @@ class LiveSession(MemorySession):
                         "part_type": str(getattr(comp, "PartType", getattr(comp, "Decal", "")) or ""),
                     }
                 )
+            return rows
+
+        return self.call(read)
+
+    def live_logic_parts(self, sheet: str | None = None) -> list[dict]:
+        """Native PowerLogic part placement via Gate.PositionX/Y (not Component)."""
+
+        def read():
+            doc = self._document("logic")
+            wanted = sheet.lower() if sheet else None
+            rows = []
+            # Prefer Component → Gates so refdes/part_type stay linked.
+            for comp in _iter_objs(getattr(doc, "Components", None)):
+                ref = str(getattr(comp, "Name", "") or "")
+                part_type = str(
+                    getattr(comp, "PartType", None) or getattr(comp, "PCBDecal", None) or ""
+                )
+                gates = list(_iter_objs(getattr(comp, "Gates", None)))
+                if not gates:
+                    continue
+                for gate in gates:
+                    sheet_name = _logic_sheet_name(gate)
+                    if wanted and (sheet_name or "").lower() != wanted:
+                        continue
+                    x = _logic_xy(gate, "PositionX")
+                    y = _logic_xy(gate, "PositionY")
+                    if x is None and y is None:
+                        continue
+                    gate_name = str(getattr(gate, "Name", "") or "") or None
+                    rows.append(
+                        {
+                            "ref": ref or gate_name or "",
+                            "gate": gate_name,
+                            "part_type": part_type,
+                            "x": round(x or 0.0, 4),
+                            "y": round(y or 0.0, 4),
+                            "rotation": _logic_rotation(gate),
+                            "sheet": sheet_name or "1",
+                            "reflected_x": _safe_bool(getattr(gate, "ReflectedX", None)),
+                            "reflected_y": _safe_bool(getattr(gate, "ReflectedY", None)),
+                        }
+                    )
+            if rows:
+                return rows
+            # Fallback: sheet.Gates when Components.Gates is empty on some builds.
+            for sheet_obj in _iter_objs(getattr(doc, "Sheets", None)):
+                sheet_name = _safe_name(sheet_obj) or str(getattr(sheet_obj, "Name", "") or "")
+                if wanted and sheet_name.lower() != wanted:
+                    continue
+                for gate in _iter_objs(getattr(sheet_obj, "Gates", None)):
+                    x = _logic_xy(gate, "PositionX")
+                    y = _logic_xy(gate, "PositionY")
+                    if x is None and y is None:
+                        continue
+                    gate_name = str(getattr(gate, "Name", "") or "")
+                    rows.append(
+                        {
+                            "ref": gate_name,
+                            "gate": gate_name,
+                            "part_type": str(getattr(gate, "PartType", "") or ""),
+                            "x": round(x or 0.0, 4),
+                            "y": round(y or 0.0, 4),
+                            "rotation": _logic_rotation(gate),
+                            "sheet": sheet_name or "1",
+                            "reflected_x": _safe_bool(getattr(gate, "ReflectedX", None)),
+                            "reflected_y": _safe_bool(getattr(gate, "ReflectedY", None)),
+                        }
+                    )
+            return rows
+
+        return self.call(read)
+
+    def live_logic_pins(self, ref: str | None = None) -> list[dict]:
+        """Native PowerLogic pin sheet coordinates via Pin.PositionX/Y."""
+
+        def read():
+            doc = self._document("logic")
+            rows = []
+            comps = []
+            if ref:
+                comps = [_find_named(doc.Components, ref)]
+            else:
+                comps = list(_iter_objs(getattr(doc, "Components", None)))
+            for comp in comps:
+                cref = str(getattr(comp, "Name", ref or "") or "")
+                for pin in _iter_objs(getattr(comp, "Pins", None)):
+                    x = _logic_xy(pin, "PositionX")
+                    y = _logic_xy(pin, "PositionY")
+                    if x is None and y is None:
+                        continue
+                    rows.append(
+                        {
+                            "ref": cref,
+                            "name": str(getattr(pin, "Name", "") or ""),
+                            "x": round(x or 0.0, 4),
+                            "y": round(y or 0.0, 4),
+                            "net": _safe_name(getattr(pin, "Net", None)),
+                            "sheet": _logic_sheet_name(pin),
+                        }
+                    )
             return rows
 
         return self.call(read)
@@ -1270,6 +1371,61 @@ def _get_xy(obj, name: str) -> float | None:
             return float(member)
         except Exception:
             return None
+
+
+def _logic_xy(obj, name: str) -> float | None:
+    """Read PowerLogic Gate/Pin Position* as millimetres.
+
+    VX.2.3 exposes bare float properties in mils (matches ExportASCII *PART*).
+    If a unit-parameterized getter exists, prefer UNIT_MM.
+    """
+    member = getattr(obj, name, None)
+    if member is None:
+        return None
+    if callable(member):
+        try:
+            return float(member(UNIT_MM))
+        except TypeError:
+            pass
+        except Exception:
+            pass
+        try:
+            return to_mm(float(member()), "MILS")
+        except Exception:
+            pass
+    try:
+        raw = float(member)
+    except Exception:
+        return None
+    return to_mm(raw, "MILS")
+
+
+def _logic_sheet_name(obj) -> str | None:
+    sheet = getattr(obj, "Sheet", None)
+    if sheet is None:
+        return None
+    name = _safe_name(sheet)
+    if name:
+        return name
+    try:
+        return str(getattr(sheet, "Name", "") or "") or None
+    except Exception:
+        return _safe_str(sheet)
+
+
+def _logic_rotation(gate) -> float:
+    try:
+        if bool(getattr(gate, "Rotated90", False)):
+            return 90.0
+    except Exception:
+        pass
+    orient = getattr(gate, "Orientation", None)
+    if orient is None:
+        orient = getattr(gate, "Rotation", None)
+    try:
+        return float(orient or 0)
+    except Exception:
+        return 0.0
 
 
 def _set_xy(comp, x: float, y: float) -> None:

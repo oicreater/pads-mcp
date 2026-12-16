@@ -1,6 +1,6 @@
 # PADS MCP 工具一览
 
-共 **140** 个工具。坐标单位为毫米，Y 向上。中文说明见 [TOOLS.zh.md](TOOLS.zh.md)。
+共 **142** 个工具。坐标单位为毫米，Y 向上。中文说明见 [TOOLS.zh.md](TOOLS.zh.md)。
 
 对话里可先调用 `search_tools` / `list_tool_categories` / `get_category_tools` 再选工具。
 `search_tools` 也认 KiCad 别名（例如 `route_trace` → `layout_route`）。
@@ -12,7 +12,7 @@
 | `discovery` | 5 |
 | `session` | 8 |
 | `project` | 19 |
-| `schematic` | 12 |
+| `schematic` | 14 |
 | `schematic_hierarchy` | 5 |
 | `board` | 16 |
 | `component` | 18 |
@@ -35,7 +35,7 @@
 - **routing**：`layout_list_nets`, `layout_get_net`, `layout_region`, `layout_route`, `layout_route_diff_pair`, `layout_unroute`, `layout_autoroute`, `router_autoroute`, `layout_check`
 - **library**：`list_part_types`, `get_part_type`, `list_decals`, `list_symbols`, `create_symbol`, `create_decal`, `pads_list_libraries`
 - **export**：`export_ascii`, `export_netlist`, `export_bom`, `export_pos`, `export_gerber`, `export_drill`, `export_pdf`, `export_dxf`, `layout_export_netlist_com`, `layout_export_rules_com`
-- **live**：`pads_status`, `layout_live_components`, `layout_live_nets`, `layout_live_layers`, `layout_select`, `layout_integrity`
+- **live**：`pads_status`, `layout_live_components`, `layout_live_nets`, `layout_live_layers`, `logic_live_parts`, `logic_live_pins`, `layout_select`, `layout_integrity`
 - **router**：`router_status`, `router_open`, `router_autoroute`, `router_run_drc`, `router_get_errors`, `router_unroute`, `router_list_strategies`, `router_set_strategy`, `layout_autoroute`
 
 ## 工具明细
@@ -248,17 +248,31 @@ Open a .pcb in PADS Router via OpenDocument / OpenDocumentNoLock.
 
 - 签名：`router_open(path: str, no_lock: bool = False) -> dict`
 
-### schematic（12）
+### schematic（14）
 
 #### `logic_list_parts`
 
-List schematic parts, optionally on one sheet.
+List schematic parts with placement. Prefers live PowerLogic Gate XY when COM is attached.
 
 - 签名：`logic_list_parts(sheet: str | None = None) -> dict`
 
-#### `logic_get_part`
+#### `
+#### `logic_live_parts`
 
-Read one schematic part.
+List native schematic gate placement from PowerLogic COM (Gate.PositionX/Y in mm). Falls back to ASCII cache.
+
+- 签名：`logic_live_parts(sheet: str | None = None) -> dict`
+- 别名：`live_logic_components`
+
+#### `logic_live_pins`
+
+List native schematic pin coordinates from PowerLogic COM. Optional ref filters one part.
+
+- 签名：`logic_live_pins(ref: str | None = None) -> dict`
+
+logic_get_part`
+
+Read one schematic part. Prefers live PowerLogic Gate XY when COM is attached.
 
 - 签名：`logic_get_part(ref: str) -> dict`
 

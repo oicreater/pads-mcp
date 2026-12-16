@@ -46,7 +46,9 @@ ASCII 导出调用的是 `Document.ExportASCII`：Layout 为 `(路径, sections=
 
 每次 ASCII 导入前都会把上一份文本放进 `work/history/`。导入后如果 PADS 里的器件数或网络数和文件不一致，就重新打开备份，不把那次编辑留下。`logic_open` 打开的是原理图副本。
 
-`layout_check` 用走线和焊盘几何做间距检查，不调用 PADS Router，也不需要 Router 许可。有 PADS Router 许可时用 `router_autoroute` / `router_run_drc`（BlazeRouter COM：`Router.Run` / `Checker.Run`）；否则用 `layout_autoroute` 做网格 A* 写入 ASCII `*ROUTE*`。详见 [docs/blazerouter.md](docs/blazerouter.md) / [中文](docs/blazerouter.zh.md)。Gerber、钻孔、PDF、DXF 只在活动文档真有 CAM 导出方法时才会生成；否则工具返回 `unsupported`。
+`layout_check` 用走线和焊盘几何做间距检查，不调用 PADS Router，也不需要 Router 许可。有 PADS Router 许可时用 `router_autoroute` / `router_run_drc`（BlazeRouter COM：`Router.Run` / `Checker.Run`）；否则用 `layout_autoroute` 做网格 A* 写入 ASCII `*ROUTE*`。详见 [docs/blazerouter.md](docs/blazerouter.md) / [中文](docs/blazerouter.zh.md)。
+
+原生原理图器件坐标走 PowerLogic COM 的 **`Gate.PositionX/Y`**（不是 Component）；`logic_list_parts` / `logic_live_parts` 在 COM 会话下直接读毫米坐标，无需先 ExportASCII。Gerber、钻孔、PDF、DXF 只在活动文档真有 CAM 导出方法时才会生成；否则工具返回 `unsupported`。
 
 ## 发现工具
 

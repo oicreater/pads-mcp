@@ -250,14 +250,26 @@ def layout_is_dirty() -> dict:
 
 @padstool("schematic")
 def logic_list_parts(sheet: str | None = None) -> dict:
-    """List schematic parts, optionally on one sheet."""
+    """List schematic parts with placement. Prefers live PowerLogic Gate XY when COM is attached."""
     return _svc().list_logic_parts(sheet)
 
 
 @padstool("schematic")
 def logic_get_part(ref: str) -> dict:
-    """Read one schematic part."""
+    """Read one schematic part. Prefers live PowerLogic Gate XY when COM is attached."""
     return _svc().get_logic_part(ref)
+
+
+@padstool("schematic", ("live_logic_components",))
+def logic_live_parts(sheet: str | None = None) -> dict:
+    """List native schematic gate placement from PowerLogic COM (Gate.PositionX/Y in mm). Falls back to ASCII cache."""
+    return _svc().live_logic_parts(sheet)
+
+
+@padstool("schematic")
+def logic_live_pins(ref: str | None = None) -> dict:
+    """List native schematic pin coordinates from PowerLogic COM. Optional ref filters one part."""
+    return _svc().live_logic_pins(ref)
 
 
 @padstool("schematic", ("get_nets_list",))

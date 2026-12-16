@@ -84,6 +84,8 @@ TOOLBOXES = {
         "layout_live_components",
         "layout_live_nets",
         "layout_live_layers",
+        "logic_live_parts",
+        "logic_live_pins",
         "layout_select",
         "layout_integrity",
     ],
@@ -171,13 +173,61 @@ class PadsService:
         return {"format": "ascii", "kind": kind, "text": doc.dumps()}
 
     def list_logic_parts(self, sheet: str | None = None) -> dict:
+        live = self.live_logic_parts(sheet)
+        if live.get("via") == "com" and live.get("parts") is not None:
+            return live
         parts = self.session.logic_doc.parts
         if sheet:
             parts = [part for part in parts if part.sheet == sheet]
-        return {"parts": [part.to_dict() for part in parts]}
+        return {"via": "ascii", "parts": [part.to_dict() for part in parts], "count": len(parts)}
 
     def get_logic_part(self, ref: str) -> dict:
-        return self.session.logic_doc.part(ref).to_dict()
+        live = self.live_logic_parts()
+        if live.get("via") == "com":
+            matches = [part for part in live.get("parts", []) if str(part.get("ref", "")).lower() == ref.lower()]
+            if matches:
+                primary = dict(matches[0])
+                primary["gates"] = matches
+                primary["via"] = "com"
+                primary["count"] = len(matches)
+                return primary
+        part = self.session.logic_doc.part(ref).to_dict()
+        part["via"] = "ascii"
+        return part
+
+    def live_logic_parts(self, sheet: str | None = None) -> dict:
+        fn = self._require_com("live_logic_parts")
+        if not fn:
+            parts = self.session.logic_doc.parts
+            if sheet:
+                parts = [part for part in parts if part.sheet == sheet]
+            return {
+                "via": "ascii",
+                "parts": [part.to_dict() for part in parts],
+                "count": len(parts),
+                "hint": "PowerLogic COM Gate.PositionX/Y needs a Windows pads-mcp session; ASCII cache used.",
+            }
+        try:
+            rows = fn(sheet)
+            return {"via": "com", "parts": rows, "count": len(rows)}
+        except PadsError as exc:
+            return {"via": "ascii", "unsupported": True, "reason": str(exc), "parts": [], "count": 0}
+
+    def live_logic_pins(self, ref: str | None = None) -> dict:
+        fn = self._require_com("live_logic_pins")
+        if not fn:
+            return {
+                "via": "ascii",
+                "unsupported": True,
+                "reason": "Schematic pin XY needs PowerLogic COM (Pin.PositionX/Y).",
+                "pins": [],
+                "count": 0,
+            }
+        try:
+            rows = fn(ref)
+            return {"via": "com", "pins": rows, "count": len(rows)}
+        except PadsError as exc:
+            return {"via": "ascii", "unsupported": True, "reason": str(exc), "pins": [], "count": 0}
 
     def list_logic_nets(self) -> dict:
         return {"nets": [net.to_dict() for net in self.session.logic_doc.nets]}
