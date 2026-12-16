@@ -168,6 +168,59 @@ def test_partdecal_pins_and_net_rules():
     assert any("PADS_MCP_NET_RULES NET1" in line for line in service.session.layout_doc.misc_lines)
 
 
+def test_layout_autoroute_connects_unrouted_pair():
+    service = _service()
+    service.set_outline("rectangle", x=0, y=0, width=40, height=20)
+    service.place_component(
+        "R1",
+        "RES0402",
+        5,
+        5,
+        pins=[{"name": "1", "x": 5, "y": 5, "radius": 0.2}, {"name": "2", "x": 6, "y": 5, "radius": 0.2}],
+    )
+    service.place_component(
+        "R2",
+        "RES0402",
+        25,
+        5,
+        pins=[{"name": "1", "x": 25, "y": 5, "radius": 0.2}, {"name": "2", "x": 26, "y": 5, "radius": 0.2}],
+    )
+    doc = service.session.layout_doc
+    doc.signals.append(
+        Signal(name="NETA", header="*SIGNAL* NETA 0", connections=[Connection(pin_a="R1.1", pin_b="R2.1")])
+    )
+    pending = service.layout_autoroute(dry_run=True)
+    assert pending["count"] == 1
+    result = service.layout_autoroute(width=0.2, clearance=0.15, grid=0.5)
+    assert result["routed_count"] == 1
+    assert result["failed_count"] == 0
+    assert any(track["net"] == "NETA" for track in service.session.layout_doc.tracks())
+    router = service.router_autoroute()
+    assert router.get("unsupported") is True
+    assert router.get("fallback") == "layout_autoroute"
+    status = service.router_status()
+    assert status.get("unsupported") is True
+    assert status.get("fallback") == "layout_autoroute"
+    assert service.router_run_drc().get("fallback") == "layout_check"
+    assert any(t["name"] == "layout_autoroute" for t in TOOLS)
+    assert any(t["name"] == "router_autoroute" for t in TOOLS)
+    assert any("autoroute" in t.get("aliases", []) for t in TOOLS)
+
+
+def test_router_tools_unsupported_in_memory():
+    service = _service()
+    for name in (
+        "router_open",
+        "router_unroute",
+        "router_get_errors",
+        "router_list_strategies",
+        "router_set_strategy",
+    ):
+        fn = getattr(service, name)
+        result = fn("demo") if name in {"router_open", "router_set_strategy"} else fn()
+        assert result.get("unsupported") is True
+
+
 def test_validate_rejects_missing_part():
     doc = LayoutDoc.parse(blank_layout())
     doc.add_part("R1", "RES", 0, 0)

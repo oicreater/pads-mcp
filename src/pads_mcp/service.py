@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 
 from pads_mcp import library_store
+from pads_mcp.autoroute import autoroute as ascii_autoroute, unrouted_pairs
 from pads_mcp.checks.clearance import check_clearance, check_placement
 from pads_mcp.com.memory import MemorySession
 from pads_mcp.errors import PadsError
@@ -53,6 +54,8 @@ TOOLBOXES = {
         "layout_route",
         "layout_route_diff_pair",
         "layout_unroute",
+        "layout_autoroute",
+        "router_autoroute",
         "layout_check",
     ],
     "library": [
@@ -83,6 +86,17 @@ TOOLBOXES = {
         "layout_live_layers",
         "layout_select",
         "layout_integrity",
+    ],
+    "router": [
+        "router_status",
+        "router_open",
+        "router_autoroute",
+        "router_run_drc",
+        "router_get_errors",
+        "router_unroute",
+        "router_list_strategies",
+        "router_set_strategy",
+        "layout_autoroute",
     ],
 }
 
@@ -1042,29 +1056,121 @@ class PadsService:
         except PadsError as exc:
             return {"unsupported": True, "reason": str(exc), "fallback": self.session.layout_doc.stackup()}
 
-    def router_run_drc(self) -> dict:
-        fn = self._require_com("router_capability")
+    def router_status(self) -> dict:
+        fn = self._require_com("router_status")
         if not fn:
             return {
                 "unsupported": True,
-                "reason": "BlazeRouter DRC needs a Router license. Use layout_check for geometric clearance.",
+                "available": False,
+                "reason": "BlazeRouter COM is only available on a Windows pads-mcp session.",
+                "fallback": "layout_autoroute",
             }
-        info = fn()
-        if info.get("unsupported"):
-            return info
-        return {
-            "unsupported": True,
-            "reason": "Router is reachable but pads-mcp does not drive BlazeRouterChecker yet.",
-            "router": info,
-            "fallback": "layout_check",
-        }
+        return fn()
 
-    def router_autoroute(self) -> dict:
-        return {
-            "unsupported": True,
-            "reason": "Autoroute requires BlazeRouter and is not automated in this MCP build.",
-            "hint": "Use layout_route for explicit paths, or run Router inside PADS.",
-        }
+    def router_open(self, path: str, no_lock: bool = False) -> dict:
+        fn = self._require_com("router_open")
+        if not fn:
+            return {"unsupported": True, "reason": "router_open requires BlazeRouter COM."}
+        return fn(path, no_lock=no_lock)
+
+    def router_unroute(self) -> dict:
+        fn = self._require_com("router_unroute")
+        if not fn:
+            return {"unsupported": True, "reason": "router_unroute requires BlazeRouter COM."}
+        return fn()
+
+    def router_get_errors(self) -> dict:
+        fn = self._require_com("router_errors")
+        if not fn:
+            return {"unsupported": True, "reason": "router_get_errors requires BlazeRouter COM."}
+        return fn()
+
+    def router_list_strategies(self) -> dict:
+        fn = self._require_com("router_list_strategies")
+        if not fn:
+            return {"unsupported": True, "reason": "router_list_strategies requires BlazeRouter COM."}
+        return fn()
+
+    def router_set_strategy(self, name: str) -> dict:
+        fn = self._require_com("router_set_strategy")
+        if not fn:
+            return {"unsupported": True, "reason": "router_set_strategy requires BlazeRouter COM."}
+        return fn(name)
+
+    def router_run_drc(self) -> dict:
+        fn = self._require_com("router_run_drc")
+        if not fn:
+            return {
+                "unsupported": True,
+                "reason": "BlazeRouter DRC needs a live Router session. Use layout_check for geometric clearance.",
+                "fallback": "layout_check",
+            }
+        try:
+            return fn()
+        except PadsError as exc:
+            return {
+                "unsupported": True,
+                "reason": str(exc),
+                "fallback": "layout_check",
+            }
+
+    def router_autoroute(self, nets: list[str] | None = None, dry_run: bool = False) -> dict:
+        fn = self._require_com("router_autoroute")
+        if not fn:
+            return {
+                "unsupported": True,
+                "reason": "BlazeRouter is not attached. Use layout_autoroute for geometric ASCII routing.",
+                "fallback": "layout_autoroute",
+                "pending": unrouted_pairs(self.session.layout_doc, nets),
+            }
+        try:
+            return fn(nets=nets, dry_run=dry_run)
+        except PadsError as exc:
+            return {
+                "unsupported": True,
+                "reason": str(exc),
+                "fallback": "layout_autoroute",
+            }
+
+    def layout_autoroute(
+        self,
+        nets: list[str] | None = None,
+        width: float | None = None,
+        clearance: float | None = None,
+        layers: list[str] | None = None,
+        via: str = "STANDARDVIA",
+        grid: float | None = None,
+        dry_run: bool = False,
+    ) -> dict:
+        result_holder = {}
+
+        def edit(doc):
+            result_holder["result"] = ascii_autoroute(
+                doc,
+                nets=nets,
+                width=width,
+                clearance=clearance,
+                layers=layers,
+                via=via,
+                grid=grid,
+                dry_run=dry_run,
+            )
+
+        if dry_run:
+            return ascii_autoroute(
+                self.session.layout_doc,
+                nets=nets,
+                width=width,
+                clearance=clearance,
+                layers=layers,
+                via=via,
+                grid=grid,
+                dry_run=True,
+            )
+        self.session.mutate_layout(edit)
+        result = result_holder["result"]
+        result["check"] = check_clearance(self.session.layout_doc, nets)
+        return result
 
     def screenshot(self, region: list[float] | None = None) -> dict:
         if os.name != "nt":

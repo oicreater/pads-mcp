@@ -1,6 +1,6 @@
 # PADS MCP 工具一览
 
-共 **133** 个工具。坐标单位为毫米，Y 向上。中文说明见 [TOOLS.zh.md](TOOLS.zh.md)。
+共 **140** 个工具。坐标单位为毫米，Y 向上。中文说明见 [TOOLS.zh.md](TOOLS.zh.md)。
 
 对话里可先调用 `search_tools` / `list_tool_categories` / `get_category_tools` 再选工具。
 `search_tools` 也认 KiCad 别名（例如 `route_trace` → `layout_route`）。
@@ -10,14 +10,14 @@
 | 分类 | 数量 |
 | --- | ---: |
 | `discovery` | 5 |
-| `session` | 7 |
-| `project` | 18 |
+| `session` | 8 |
+| `project` | 19 |
 | `schematic` | 12 |
 | `schematic_hierarchy` | 5 |
 | `board` | 16 |
 | `component` | 18 |
-| `routing` | 17 |
-| `drc` | 7 |
+| `routing` | 21 |
+| `drc` | 8 |
 | `export` | 11 |
 | `library` | 5 |
 | `symbol_library` | 2 |
@@ -32,10 +32,11 @@
 - **essential**：`pads_status`, `logic_status`, `layout_status`, `logic_list_parts`, `layout_list_components`, `layout_list_nets`, `layout_route`, `layout_check`, `logic_draw`, `layout_save`, `logic_save`
 - **schematic**：`logic_open`, `logic_list_parts`, `logic_get_part`, `logic_list_nets`, `logic_place_part`, `logic_wire`, `logic_draw`, `logic_list_sheets`
 - **layout**：`layout_open`, `layout_get_info`, `layout_set_outline`, `layout_list_components`, `layout_move_component`, `layout_place_component`, `layout_get_pads`
-- **routing**：`layout_list_nets`, `layout_get_net`, `layout_region`, `layout_route`, `layout_route_diff_pair`, `layout_unroute`, `layout_check`
+- **routing**：`layout_list_nets`, `layout_get_net`, `layout_region`, `layout_route`, `layout_route_diff_pair`, `layout_unroute`, `layout_autoroute`, `router_autoroute`, `layout_check`
 - **library**：`list_part_types`, `get_part_type`, `list_decals`, `list_symbols`, `create_symbol`, `create_decal`, `pads_list_libraries`
 - **export**：`export_ascii`, `export_netlist`, `export_bom`, `export_pos`, `export_gerber`, `export_drill`, `export_pdf`, `export_dxf`, `layout_export_netlist_com`, `layout_export_rules_com`
 - **live**：`pads_status`, `layout_live_components`, `layout_live_nets`, `layout_live_layers`, `layout_select`, `layout_integrity`
+- **router**：`router_status`, `router_open`, `router_autoroute`, `router_run_drc`, `router_get_errors`, `router_unroute`, `router_list_strategies`, `router_set_strategy`, `layout_autoroute`
 
 ## 工具明细
 
@@ -72,7 +73,7 @@ Return the tools in a toolbox. Every tool stays callable.
 
 - 签名：`activate_toolbox(name: str) -> dict`
 
-### session（7）
+### session（8）
 
 #### `pads_status`
 
@@ -118,7 +119,13 @@ Select or deselect objects in live PADS Layout via SelectObjects.
 - 签名：`layout_select(object_type: int = 9999, value: str = , select: bool = True) -> dict`
 - 别名：`select_objects`
 
-### project（18）
+#### `router_status`
+
+Attach result for PADS Router (BlazeRouter): version, license probes, active document, and strategy.
+
+- 签名：`router_status() -> dict`
+
+### project（19）
 
 #### `create_project`
 
@@ -234,6 +241,12 @@ Export an ECO file from live Layout with ExportECOFile.
 Import an ECO file into live Layout with ImportECOFile.
 
 - 签名：`layout_eco_import(path: str) -> dict`
+
+#### `router_open`
+
+Open a .pcb in PADS Router via OpenDocument / OpenDocumentNoLock.
+
+- 签名：`router_open(path: str, no_lock: bool = False) -> dict`
 
 ### schematic（12）
 
@@ -577,7 +590,7 @@ Lock or unlock a part. Uses COM Glued when attached.
 
 - 签名：`layout_set_glued_live(ref: str, glued: bool) -> dict`
 
-### routing（17）
+### routing（21）
 
 #### `layout_list_nets`
 
@@ -687,11 +700,36 @@ Delete a copper pour by name from the ASCII LINES/COPPER section.
 
 #### `router_autoroute`
 
-Autoroute via BlazeRouter is not automated here; returns guidance only.
+Menu-equivalent BlazeRouter autoroute (Router.Run / Route). Use dry_run to list pending connections.
 
-- 签名：`router_autoroute() -> dict`
+- 签名：`router_autoroute(nets: list[str] | None = None, dry_run: bool = False) -> dict`
 
-### drc（7）
+#### `router_unroute`
+
+Unroute copper in the active BlazeRouter document (Document.Unroute).
+
+- 签名：`router_unroute() -> dict`
+
+#### `router_list_strategies`
+
+List the active BlazeRouter strategy and its passes.
+
+- 签名：`router_list_strategies() -> dict`
+
+#### `router_set_strategy`
+
+Select a BlazeRouter strategy by name (ActiveStrategy / Preference / ModelessCmd).
+
+- 签名：`router_set_strategy(name: str) -> dict`
+
+#### `layout_autoroute`
+
+Geometric multi-net autoroute into ASCII *ROUTE* without a Router license (grid A*). Prefer router_autoroute when BlazeRouter is available.
+
+- 签名：`layout_autoroute(nets: list[str] | None = None, width: float | None = None, clearance: float | None = None, layers: list[str] | None = None, via: str = STANDARDVIA, grid: float | None = None, dry_run: bool = False) -> dict`
+- 别名：`autoroute`, `auto_route`
+
+### drc（8）
 
 #### `layout_get_rules`
 
@@ -735,9 +773,15 @@ Attach per-net clearance/width hints in the MISC section.
 
 #### `router_run_drc`
 
-Probe BlazeRouter for licensed DRC. Falls back to layout_check guidance when unavailable.
+Run BlazeRouter Checker DRC (Checker.Run=True) and return Errors. Falls back to layout_check guidance when unavailable.
 
 - 签名：`router_run_drc() -> dict`
+
+#### `router_get_errors`
+
+Read BlazeRouter Document.Errors without starting a new check.
+
+- 签名：`router_get_errors() -> dict`
 
 ### export（11）
 
@@ -931,4 +975,3 @@ Run PADS Layout IntegrityTest and return Errors when COM is attached.
 Validate an ASCII file with Document.CheckASCII before import.
 
 - 签名：`layout_check_ascii(path: str, ignore_net: str = ) -> dict`
-
