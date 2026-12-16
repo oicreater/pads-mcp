@@ -244,6 +244,21 @@ class LogicDoc:
         self.sheets.append(sheet)
         return sheet
 
+    def delete_sheet(self, sheet_id: str) -> None:
+        before = len(self.sheets)
+        self.sheets = [sheet for sheet in self.sheets if sheet["id"] != sheet_id]
+        if len(self.sheets) == before:
+            raise KeyError(sheet_id)
+        if not self.sheets:
+            self.sheets = [{"id": "1", "name": "Main"}]
+
+    def rename_sheet(self, sheet_id: str, name: str) -> dict:
+        for sheet in self.sheets:
+            if sheet["id"] == sheet_id:
+                sheet["name"] = name
+                return sheet
+        raise KeyError(sheet_id)
+
     def validate(self) -> list[str]:
         problems = []
         refs = [part.ref.lower() for part in self.parts]

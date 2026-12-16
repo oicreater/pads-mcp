@@ -217,6 +217,458 @@ class LiveSession(MemorySession):
 
         self.call(apply)
 
+    def rotate_component_live(self, ref: str, rotation: float) -> None:
+        def apply():
+            comp = _find_named(self._document("layout").Components, ref)
+            try:
+                comp.Orientation = float(rotation)
+            except Exception:
+                setattr(comp, "Orientation", float(rotation))
+
+        self.call(apply)
+
+    def flip_component_live(self, ref: str, bottom: bool | None = None) -> bool:
+        def apply():
+            comp = _find_named(self._document("layout").Components, ref)
+            current = int(getattr(comp, "layer", 1) or 1)
+            if bottom is None:
+                target = 2 if current <= 1 else 1
+            else:
+                target = 2 if bottom else 1
+            try:
+                comp.layer = target
+            except Exception:
+                setattr(comp, "layer", target)
+            return target >= 2
+
+        return bool(self.call(apply))
+
+    def set_glued_live(self, ref: str, glued: bool) -> None:
+        def apply():
+            comp = _find_named(self._document("layout").Components, ref)
+            try:
+                comp.Glued = bool(glued)
+            except Exception:
+                setattr(comp, "Glued", bool(glued))
+
+        self.call(apply)
+
+    def live_components(self) -> list[dict]:
+        def read():
+            doc = self._document("layout")
+            rows = []
+            for comp in _iter_objs(doc.Components):
+                rows.append(
+                    {
+                        "ref": str(getattr(comp, "Name", "")),
+                        "x": _get_xy(comp, "PositionX"),
+                        "y": _get_xy(comp, "PositionY"),
+                        "rotation": _safe_float(getattr(comp, "Orientation", 0)),
+                        "layer": int(getattr(comp, "layer", 1) or 1),
+                        "glued": bool(getattr(comp, "Glued", False)),
+                        "part_type": str(getattr(comp, "PartType", getattr(comp, "Decal", "")) or ""),
+                    }
+                )
+            return rows
+
+        return self.call(read)
+
+    def live_nets(self) -> list[dict]:
+        def read():
+            doc = self._document("layout")
+            rows = []
+            for net in _iter_objs(doc.Nets):
+                name = str(getattr(net, "Name", ""))
+                length = None
+                try:
+                    length = float(net.Length(True, UNIT_MM))
+                except Exception:
+                    try:
+                        length = float(net.Length(UNIT_MM))
+                    except Exception:
+                        length = None
+                net_class = None
+                try:
+                    cls = getattr(net, "NetClass", None)
+                    net_class = str(getattr(cls, "Name", cls) or "") or None
+                except Exception:
+                    pass
+                pin_count = _safe_count(getattr(net, "Pins", None))
+                via_count = _safe_count(getattr(net, "Vias", None))
+                rows.append(
+                    {
+                        "name": name,
+                        "power": bool(getattr(net, "Power", False)),
+                        "length_mm": length,
+                        "class": net_class,
+                        "pins": pin_count,
+                        "vias": via_count,
+                    }
+                )
+            return rows
+
+        return self.call(read)
+
+    def live_pins(self, ref: str | None = None) -> list[dict]:
+        def read():
+            doc = self._document("layout")
+            rows = []
+            if ref:
+                comps = [_find_named(doc.Components, ref)]
+            else:
+                comps = list(_iter_objs(doc.Components))
+            for comp in comps:
+                cref = str(getattr(comp, "Name", ref or ""))
+                pins = getattr(comp, "Pins", None)
+                if pins is None:
+                    continue
+                for pin in _iter_objs(pins):
+                    rows.append(
+                        {
+                            "ref": cref,
+                            "name": str(getattr(pin, "Name", "")),
+                            "x": _get_xy(pin, "PositionX"),
+                            "y": _get_xy(pin, "PositionY"),
+                            "net": _safe_name(getattr(pin, "Net", None)),
+                        }
+                    )
+            return rows
+
+        return self.call(read)
+
+    def live_layers(self) -> dict:
+        def read():
+            doc = self._document("layout")
+            count = int(getattr(doc, "LayerCount", 0) or 0)
+            layers = []
+            for index in range(1, count + 1):
+                name = None
+                layer_type = None
+                enabled = None
+                try:
+                    name = str(doc.LayerName(index))
+                except Exception:
+                    name = str(index)
+                try:
+                    layer_type = doc.LayerType(index)
+                except Exception:
+                    pass
+                try:
+                    enabled = bool(doc.LayerEnabled(index))
+                except Exception:
+                    pass
+                layers.append({"index": index, "name": name, "type": layer_type, "enabled": enabled})
+            active = None
+            try:
+                active = int(doc.ActiveLayer)
+            except Exception:
+                pass
+            return {"count": count, "active": active, "layers": layers}
+
+        return self.call(read)
+
+    def live_traces(self, net: str | None = None) -> list[dict]:
+        def read():
+            doc = self._document("layout")
+            rows = []
+            segs = getattr(doc, "RouteSegments", None)
+            if segs is None:
+                return rows
+            for seg in _iter_objs(segs):
+                seg_net = _safe_name(getattr(seg, "Net", None))
+                if net and seg_net and seg_net.lower() != net.lower():
+                    continue
+                rows.append(
+                    {
+                        "net": seg_net,
+                        "x1": _get_xy(seg, "Point1X") if hasattr(seg, "Point1X") else _get_xy(seg, "PositionX"),
+                        "y1": _get_xy(seg, "Point1Y") if hasattr(seg, "Point1Y") else _get_xy(seg, "PositionY"),
+                        "x2": _get_xy(seg, "Point2X") if hasattr(seg, "Point2X") else None,
+                        "y2": _get_xy(seg, "Point2Y") if hasattr(seg, "Point2Y") else None,
+                        "layer": _safe_int(getattr(seg, "layer", getattr(seg, "Layer", None))),
+                        "width": _get_xy(seg, "Width") if hasattr(seg, "Width") else None,
+                    }
+                )
+            return rows
+
+        return self.call(read)
+
+    def live_vias(self) -> list[dict]:
+        def read():
+            doc = self._document("layout")
+            rows = []
+            vias = getattr(doc, "Vias", None)
+            if vias is None:
+                return rows
+            for via in _iter_objs(vias):
+                rows.append(
+                    {
+                        "x": _get_xy(via, "PositionX"),
+                        "y": _get_xy(via, "PositionY"),
+                        "net": _safe_name(getattr(via, "Net", None)),
+                        "name": str(getattr(via, "Name", "") or ""),
+                    }
+                )
+            return rows
+
+        return self.call(read)
+
+    def select_objects(self, object_type: int = 9999, value: str = "", select: bool = True) -> dict:
+        def apply():
+            doc = self._document("layout")
+            doc.SelectObjects(object_type, value, select)
+            return {"type": object_type, "value": value, "select": select}
+
+        return self.call(apply)
+
+    def integrity_test(self) -> dict:
+        def apply():
+            doc = self._document("layout")
+            ok = bool(doc.IntegrityTest())
+            errors = []
+            try:
+                for err in _iter_objs(doc.Errors):
+                    errors.append(
+                        {
+                            "name": str(getattr(err, "Name", "") or ""),
+                            "text": str(getattr(err, "Text", getattr(err, "Description", "")) or ""),
+                        }
+                    )
+            except Exception:
+                pass
+            return {"ok": ok, "errors": errors, "count": len(errors)}
+
+        return self.call(apply)
+
+    def export_netlist_com(self, path: str) -> dict:
+        def apply():
+            doc = self._document("layout")
+            code = doc.ExportNetList(path, 0)
+            return {"path": path, "code": int(code) if code is not None else 0}
+
+        return self.call(apply)
+
+    def export_rules_com(self, path: str) -> dict:
+        def apply():
+            doc = self._document("layout")
+            code = doc.ExportRules(path, 0)
+            return {"path": path, "code": int(code) if code is not None else 0}
+
+        return self.call(apply)
+
+    def import_netlist_com(self, path: str) -> dict:
+        def apply():
+            doc = self._document("layout")
+            code = doc.ImportNetList(path)
+            return {"path": path, "code": int(code) if code is not None else 0}
+
+        return self.call(apply)
+
+    def eco_export(self, path: str) -> dict:
+        def apply():
+            doc = self._document("layout")
+            code = doc.ExportECOFile(path)
+            return {"path": path, "code": int(code) if code is not None else 0}
+
+        return self.call(apply)
+
+    def eco_import(self, path: str) -> dict:
+        def apply():
+            doc = self._document("layout")
+            code = doc.ImportECOFile(path)
+            return {"path": path, "code": int(code) if code is not None else 0}
+
+        return self.call(apply)
+
+    def check_ascii_com(self, path: str, ignore_net: str = "") -> dict:
+        def apply():
+            doc = self._document("layout")
+            code = doc.CheckASCII(path, ignore_net)
+            return {"path": path, "code": int(code) if code is not None else 0}
+
+        return self.call(apply)
+
+    def origin_grid(self, origin: list[float] | None = None, grid: float | None = None) -> dict:
+        def apply():
+            doc = self._document("layout")
+            if origin is not None:
+                _call_set(doc, "OriginX", float(origin[0]))
+                _call_set(doc, "OriginY", float(origin[1]))
+            if grid is not None:
+                try:
+                    doc.GridX(1, UNIT_MM, float(grid))
+                except Exception:
+                    try:
+                        doc.GridX = float(grid)
+                    except Exception:
+                        pass
+                try:
+                    doc.GridY(1, UNIT_MM, float(grid))
+                except Exception:
+                    try:
+                        doc.GridY = float(grid)
+                    except Exception:
+                        pass
+            ox = _get_xy(doc, "OriginX")
+            oy = _get_xy(doc, "OriginY")
+            gx = gy = None
+            try:
+                gx = float(doc.GridX(1, UNIT_MM))
+            except Exception:
+                pass
+            try:
+                gy = float(doc.GridY(1, UNIT_MM))
+            except Exception:
+                pass
+            return {"origin_x": ox, "origin_y": oy, "grid_x": gx, "grid_y": gy, "unit": "mm"}
+
+        return self.call(apply)
+
+    def list_libraries_com(self, name: str = "") -> dict:
+        def read():
+            app = self._application("layout")
+            items = []
+            try:
+                libs = app.GetLibraryItems(9999, name)
+                for item in _iter_objs(libs):
+                    items.append(
+                        {
+                            "name": str(getattr(item, "Name", "") or ""),
+                            "type": str(getattr(item, "Type", getattr(item, "ObjectType", "")) or ""),
+                        }
+                    )
+            except Exception as exc:
+                try:
+                    for lib in _iter_objs(app.Libraries):
+                        items.append({"name": str(getattr(lib, "Name", "") or ""), "path": str(getattr(lib, "Path", "") or "")})
+                except Exception as inner:
+                    raise PadsError(f"cannot list libraries: {exc}; {inner}") from inner
+            return {"items": items, "count": len(items)}
+
+        return self.call(read)
+
+    def set_active_sheet(self, sheet: str) -> dict:
+        def apply():
+            doc = self._document("logic")
+            sheets = list(_iter_objs(getattr(doc, "Sheets", [])))
+            names = []
+            target = None
+            for item in sheets:
+                label = str(getattr(item, "Name", "") or getattr(item, "SheetName", "") or "")
+                names.append(label)
+                if label.lower() == sheet.lower() or str(getattr(item, "Number", "")) == sheet:
+                    target = item
+            if target is None:
+                raise PadsError(f"sheet {sheet} not found; known={names}")
+            try:
+                doc.ActiveSheet = target
+            except Exception:
+                activate = getattr(target, "Activate", None) or getattr(target, "Select", None)
+                if activate is None:
+                    raise PadsError("PowerLogic has no writable ActiveSheet on this build")
+                activate()
+            active = _safe_name(getattr(doc, "ActiveSheet", None)) or sheet
+            return {"active": active, "sheets": names}
+
+        return self.call(apply)
+
+    def export_ascii_sections(self, path: str, sections: int = -1) -> dict:
+        def apply():
+            doc = self._document("layout")
+            method = getattr(doc, "ExportASCII", None)
+            if method is None:
+                raise PadsError("ExportASCII missing")
+            method(path, sections, 0, 0)
+            return {"path": path, "sections": sections, "size": os.path.getsize(path) if os.path.exists(path) else 0}
+
+        return self.call(apply)
+
+    def mgc_outline(self, points: list | None = None) -> dict:
+        def apply():
+            app = self._mgc_app()
+            doc = getattr(app, "ActiveDocument", None) or getattr(app, "Document", None)
+            if doc is None:
+                raise PadsError("MGCPCB has no active document")
+            if points:
+                put = getattr(doc, "PutBoardOutline", None) or getattr(doc, "BoardOutline", None)
+                if put is None:
+                    raise PadsError("MGCPCB document has no PutBoardOutline")
+                try:
+                    put(points)
+                except Exception:
+                    put()
+            get = getattr(doc, "BoardOutline", None)
+            surface = getattr(doc, "BoardOutlineSurface", None)
+            result = {"via": "mgcpcb"}
+            if get is not None and not callable(get):
+                result["outline"] = str(get)
+            elif callable(get):
+                try:
+                    result["outline"] = str(get())
+                except Exception:
+                    pass
+            if callable(surface):
+                try:
+                    result["surface"] = float(surface(UNIT_MM))
+                except Exception:
+                    pass
+            return result
+
+        return self.call(apply)
+
+    def mgc_stackup(self) -> dict:
+        def apply():
+            app = self._mgc_app()
+            doc = getattr(app, "ActiveDocument", None) or getattr(app, "Document", None)
+            if doc is None:
+                raise PadsError("MGCPCB has no active document")
+            method = getattr(doc, "GetLayerStackupLayerType", None)
+            if method is None:
+                raise PadsError("MGCPCB document has no GetLayerStackupLayerType")
+            layers = []
+            for index in range(0, 64):
+                try:
+                    layers.append({"index": index, "type": method(index)})
+                except Exception:
+                    break
+            return {"via": "mgcpcb", "layers": layers}
+
+        return self.call(apply)
+
+    def router_capability(self) -> dict:
+        def apply():
+            try:
+                app = self._client.Dispatch("BlazeRouter.Application")
+            except Exception as exc:
+                return {
+                    "unsupported": True,
+                    "reason": f"BlazeRouter not available: {exc}",
+                    "hint": "Install/license PADS Router (powerbre).",
+                }
+            version = None
+            try:
+                version = str(app.Version)
+            except Exception:
+                pass
+            return {"available": True, "version": version}
+
+        return self.call(apply)
+
+    def _mgc_app(self):
+        layout = self._application("layout")
+        try:
+            mgc = layout.MGCPCBApplication
+            if mgc is not None:
+                return mgc
+        except Exception:
+            pass
+        for prog in ("MGCPCB.Application", "MGCPCB.Application.1"):
+            try:
+                return self._client.Dispatch(prog)
+            except Exception:
+                continue
+        raise PadsError("MGCPCB.Application is not registered or not reachable from this session")
+
     def save_layout(self, path: str | None = None) -> str:
         def apply():
             doc = self._document("layout")
@@ -387,6 +839,75 @@ def _find_named(collection, ref: str):
         if str(getattr(item, "Name", "")).lower() == ref.lower():
             return item
     raise PadsError(f"component {ref} is not in the active document")
+
+
+def _iter_objs(collection):
+    if collection is None:
+        return
+    try:
+        count = int(collection.Count)
+    except Exception:
+        try:
+            for item in collection:
+                yield item
+        except Exception:
+            return
+        return
+    for index in range(1, count + 1):
+        try:
+            yield collection.Item(index)
+        except Exception:
+            continue
+
+
+def _safe_count(collection) -> int:
+    try:
+        return int(collection.Count)
+    except Exception:
+        return 0
+
+
+def _safe_name(obj) -> str | None:
+    if obj is None:
+        return None
+    try:
+        return str(getattr(obj, "Name", obj) or "") or None
+    except Exception:
+        return None
+
+
+def _safe_float(value) -> float:
+    try:
+        return float(value)
+    except Exception:
+        return 0.0
+
+
+def _safe_int(value) -> int | None:
+    if value is None:
+        return None
+    try:
+        return int(value)
+    except Exception:
+        return None
+
+
+def _get_xy(obj, name: str) -> float | None:
+    member = getattr(obj, name, None)
+    if member is None:
+        return None
+    try:
+        return float(member(UNIT_MM))
+    except TypeError:
+        try:
+            return float(member)
+        except Exception:
+            return None
+    except Exception:
+        try:
+            return float(member)
+        except Exception:
+            return None
 
 
 def _set_xy(comp, x: float, y: float) -> None:

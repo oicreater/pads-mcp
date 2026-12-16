@@ -1,6 +1,6 @@
 # PADS MCP 工具一览（中文）
 
-共 **98** 个工具。坐标单位为**毫米**，Y 向上。
+共 **133** 个工具。坐标单位为**毫米**，Y 向上。
 
 英文版见 [TOOLS.md](TOOLS.md)。对话里可先调用 `search_tools` / `list_tool_categories` / `get_category_tools`。
 `search_tools` 也认 KiCad 别名（例如 `route_trace` → `layout_route`）。
@@ -10,20 +10,20 @@
 | 分类 | 英文键 | 数量 |
 | --- | --- | ---: |
 | 发现 | `discovery` | 5 |
-| 会话 | `session` | 6 |
-| 工程 | `project` | 15 |
+| 会话 | `session` | 7 |
+| 工程 | `project` | 18 |
 | 原理图 | `schematic` | 12 |
-| 原理图层次 | `schematic_hierarchy` | 2 |
-| 板框与层 | `board` | 9 |
-| 器件 | `component` | 14 |
-| 布线 | `routing` | 11 |
-| 规则与检查 | `drc` | 5 |
-| 导出 | `export` | 8 |
-| 器件库 | `library` | 4 |
+| 原理图层次 | `schematic_hierarchy` | 5 |
+| 板框与层 | `board` | 16 |
+| 器件 | `component` | 18 |
+| 布线 | `routing` | 17 |
+| 规则与检查 | `drc` | 7 |
+| 导出 | `export` | 11 |
+| 器件库 | `library` | 5 |
 | 符号库 | `symbol_library` | 2 |
-| 封装 | `footprint` | 1 |
+| 封装 | `footprint` | 4 |
 | 装配变体 | `variants` | 2 |
-| 校验 | `validation` | 2 |
+| 校验 | `validation` | 4 |
 
 ## 工具箱（Toolbox）
 
@@ -33,8 +33,9 @@
 - **原理图**（`schematic`）：`logic_open`, `logic_list_parts`, `logic_get_part`, `logic_list_nets`, `logic_place_part`, `logic_wire`, `logic_draw`, `logic_list_sheets`
 - **布局**（`layout`）：`layout_open`, `layout_get_info`, `layout_set_outline`, `layout_list_components`, `layout_move_component`, `layout_place_component`, `layout_get_pads`
 - **布线**（`routing`）：`layout_list_nets`, `layout_get_net`, `layout_region`, `layout_route`, `layout_route_diff_pair`, `layout_unroute`, `layout_check`
-- **库**（`library`）：`list_part_types`, `get_part_type`, `list_decals`, `list_symbols`, `create_symbol`, `create_decal`
-- **导出**（`export`）：`export_ascii`, `export_netlist`, `export_bom`, `export_pos`, `export_gerber`, `export_drill`, `export_pdf`, `export_dxf`
+- **库**（`library`）：`list_part_types`, `get_part_type`, `list_decals`, `list_symbols`, `create_symbol`, `create_decal`, `pads_list_libraries`
+- **导出**（`export`）：`export_ascii`, `export_netlist`, `export_bom`, `export_pos`, `export_gerber`, `export_drill`, `export_pdf`, `export_dxf`, `layout_export_netlist_com`, `layout_export_rules_com`
+- **实时 COM**（`live`）：`pads_status`, `layout_live_components`, `layout_live_nets`, `layout_live_layers`, `layout_select`, `layout_integrity`
 
 ## 工具明细
 
@@ -71,7 +72,7 @@
 
 - 签名：`activate_toolbox(name: str) -> dict`
 
-### 会话（`session`，6）
+### 会话（`session`，7）
 
 #### `pads_status`
 
@@ -110,7 +111,14 @@
 
 - 签名：`pads_click_dialog(title: str, button: str = OK) -> dict`
 
-### 工程（`project`，15）
+#### `layout_select`
+
+在活动 PADS Layout 中用 SelectObjects 选择或取消选择对象。
+
+- 签名：`layout_select(object_type: int = 9999, value: str = , select: bool = True) -> dict`
+- 别名：`select_objects`
+
+### 工程（`project`，18）
 
 #### `create_project`
 
@@ -208,6 +216,25 @@
 
 - 签名：`layout_is_dirty() -> dict`
 
+#### `layout_import_netlist`
+
+用 ImportNetList 把网表导入活动 Layout。
+
+- 签名：`layout_import_netlist(path: str) -> dict`
+- 别名：`import_netlist`
+
+#### `layout_eco_export`
+
+用 ExportECOFile 导出 ECO。
+
+- 签名：`layout_eco_export(path: str) -> dict`
+
+#### `layout_eco_import`
+
+用 ImportECOFile 导入 ECO。
+
+- 签名：`layout_eco_import(path: str) -> dict`
+
 ### 原理图（`schematic`，12）
 
 #### `logic_list_parts`
@@ -286,7 +313,7 @@
 
 - 签名：`logic_draw(parts: list[dict], nets: list[dict]) -> dict`
 
-### 原理图层次（`schematic_hierarchy`，2）
+### 原理图层次（`schematic_hierarchy`，5）
 
 #### `logic_list_sheets`
 
@@ -300,7 +327,25 @@
 
 - 签名：`logic_add_sheet(sheet_id: str, name: str) -> dict`
 
-### 板框与层（`board`，9）
+#### `logic_set_active_sheet`
+
+按名称或 id 激活 PowerLogic 图纸（需 COM）。
+
+- 签名：`logic_set_active_sheet(sheet: str) -> dict`
+
+#### `logic_delete_sheet`
+
+按 id 删除原理图图纸。
+
+- 签名：`logic_delete_sheet(sheet_id: str) -> dict`
+
+#### `logic_rename_sheet`
+
+重命名原理图图纸。
+
+- 签名：`logic_rename_sheet(sheet_id: str, name: str) -> dict`
+
+### 板框与层（`board`，16）
 
 #### `layout_get_info`
 
@@ -365,7 +410,51 @@
 - 签名：`layout_add_mounting_hole(x: float, y: float, radius: float) -> dict`
 - 别名：`add_mounting_hole`
 
-### 器件（`component`，14）
+#### `layout_live_layers`
+
+从 COM 的 LayerName/LayerType 列出铜层。
+
+- 签名：`layout_live_layers() -> dict`
+- 别名：`live_layer_list`
+
+#### `layout_origin_grid`
+
+通过 COM 读取或设置原点与网格（毫米）。
+
+- 签名：`layout_origin_grid(origin: list[float] | None = None, grid: float | None = None) -> dict`
+
+#### `layout_add_keepout`
+
+添加禁布区多边形。points 为毫米 [x,y]。
+
+- 签名：`layout_add_keepout(points: list, layer: int = 0) -> dict`
+- 别名：`add_keepout`
+
+#### `layout_list_keepouts`
+
+列出 ASCII LINES/KEEPOUT 中的禁布区。
+
+- 签名：`layout_list_keepouts() -> dict`
+
+#### `mgc_get_outline`
+
+从 MGCPCB 读取板框；否则回退 ASCII BOARD。
+
+- 签名：`mgc_get_outline() -> dict`
+
+#### `mgc_set_outline`
+
+通过 MGCPCB PutBoardOutline 设置板框（若可达）。
+
+- 签名：`mgc_set_outline(points: list) -> dict`
+
+#### `mgc_get_stackup`
+
+从 MGCPCB 读取物理叠层；否则 REMARK 回退。
+
+- 签名：`mgc_get_stackup() -> dict`
+
+### 器件（`component`，18）
 
 #### `layout_list_components`
 
@@ -463,7 +552,32 @@
 - 签名：`layout_check_placement() -> dict`
 - 别名：`check_courtyard_overlaps`, `check_placement_clearance`
 
-### 布线（`routing`，11）
+#### `layout_live_components`
+
+从活动 COM 列出 PCB 器件；无 COM 时回退 ASCII 缓存。
+
+- 签名：`layout_live_components() -> dict`
+- 别名：`live_component_list`
+
+#### `layout_live_pins`
+
+从活动 COM 列出管脚；可用 ref 限制单个器件。
+
+- 签名：`layout_live_pins(ref: str | None = None) -> dict`
+
+#### `layout_set_orientation`
+
+设置器件角度（度）。附着时走 COM Orientation。
+
+- 签名：`layout_set_orientation(ref: str, rotation: float) -> dict`
+
+#### `layout_set_glued_live`
+
+锁定或解锁器件。附着时走 COM Glued。
+
+- 签名：`layout_set_glued_live(ref: str, glued: bool) -> dict`
+
+### 布线（`routing`，17）
 
 #### `layout_list_nets`
 
@@ -540,7 +654,44 @@
 - 签名：`layout_query_pours() -> dict`
 - 别名：`query_zones`
 
-### 规则与检查（`drc`，5）
+#### `layout_live_nets`
+
+从活动 COM 列出 PCB 网络；无 COM 时回退 ASCII。
+
+- 签名：`layout_live_nets() -> dict`
+- 别名：`live_nets_list`
+
+#### `layout_live_traces`
+
+从 COM RouteSegments 列出走线段。
+
+- 签名：`layout_live_traces(net: str | None = None) -> dict`
+
+#### `layout_live_vias`
+
+从 COM 列出过孔；无 COM 时回退 ASCII。
+
+- 签名：`layout_live_vias() -> dict`
+
+#### `layout_edit_pour`
+
+按名称编辑铜皮；可选新点、网络或层。
+
+- 签名：`layout_edit_pour(name: str, points: list | None = None, net: str | None = None, layer: int | None = None) -> dict`
+
+#### `layout_delete_pour`
+
+按名称删除铜皮。
+
+- 签名：`layout_delete_pour(name: str) -> dict`
+
+#### `router_autoroute`
+
+自动布线未在此 MCP 自动化；仅返回说明。
+
+- 签名：`router_autoroute() -> dict`
+
+### 规则与检查（`drc`，7）
 
 #### `layout_get_rules`
 
@@ -576,7 +727,19 @@
 
 - 签名：`layout_impedance(z_ohm: float, height_mm: float | None = None, er: float | None = None, copper_mm: float | None = None) -> dict`
 
-### 导出（`export`，8）
+#### `layout_set_net_rules`
+
+在 MISC 中附加按网络的间距/线宽提示。
+
+- 签名：`layout_set_net_rules(net: str, rules: dict) -> dict`
+
+#### `router_run_drc`
+
+探测 BlazeRouter 许可 DRC；不可用时提示用 layout_check。
+
+- 签名：`router_run_drc() -> dict`
+
+### 导出（`export`，11）
 
 #### `export_bom`
 
@@ -633,7 +796,25 @@
 - 签名：`export_dxf(path: str | None = None) -> dict`
 - 别名：`export_pcb_dxf`
 
-### 器件库（`library`，4）
+#### `layout_export_netlist_com`
+
+用 Document.ExportNetList 导出原生网表文件。
+
+- 签名：`layout_export_netlist_com(path: str) -> dict`
+
+#### `layout_export_rules_com`
+
+用 Document.ExportRules 导出原生规则文件。
+
+- 签名：`layout_export_rules_com(path: str) -> dict`
+
+#### `export_ascii_sections`
+
+按可选 PPcbASCIISections 掩码导出 Layout ASCII（-1 为全部）。
+
+- 签名：`export_ascii_sections(path: str, sections: int = -1) -> dict`
+
+### 器件库（`library`，5）
 
 #### `list_part_types`
 
@@ -661,6 +842,13 @@
 
 - 签名：`get_decal(name: str) -> dict`
 
+#### `pads_list_libraries`
+
+列出 PADS 库项；离线时回退 JSON 器件类型。
+
+- 签名：`pads_list_libraries(name: str = ) -> dict`
+- 别名：`list_pads_libraries`
+
 ### 符号库（`symbol_library`，2）
 
 #### `list_symbols`
@@ -676,13 +864,32 @@
 
 - 签名：`create_symbol(name: str, pins: list[dict]) -> dict`
 
-### 封装（`footprint`，1）
+### 封装（`footprint`，4）
 
 #### `create_decal`
 
 保存封装描述。pads 为相对原点的 {name, x, y, radius}（毫米）。
 
 - 签名：`create_decal(name: str, pads: list[dict], body: dict | None = None) -> dict`
+
+#### `layout_list_part_decals`
+
+列出 ASCII PARTDECAL 名称及焊盘启发式结果。
+
+- 签名：`layout_list_part_decals() -> dict`
+
+#### `layout_get_padstack`
+
+读取某个 PARTDECAL 的焊盘坐标。
+
+- 签名：`layout_get_padstack(name: str) -> dict`
+- 别名：`get_padstack`
+
+#### `layout_apply_decal_pins`
+
+把 PARTDECAL 焊盘复制到尚无管脚几何的器件上。
+
+- 签名：`layout_apply_decal_pins() -> dict`
 
 ### 装配变体（`variants`，2）
 
@@ -698,7 +905,7 @@
 
 - 签名：`export_variant_bom(variant: str) -> dict`
 
-### 校验（`validation`，2）
+### 校验（`validation`，4）
 
 #### `validate_layout`
 
@@ -711,4 +918,17 @@
 检查原理图位号与网络管脚。
 
 - 签名：`validate_logic() -> dict`
+
+#### `layout_integrity`
+
+运行 IntegrityTest 并返回 Errors（需 COM）。
+
+- 签名：`layout_integrity() -> dict`
+- 别名：`integrity_test`
+
+#### `layout_check_ascii`
+
+用 CheckASCII 在导入前检查 ASCII 文件。
+
+- 签名：`layout_check_ascii(path: str, ignore_net: str = ) -> dict`
 

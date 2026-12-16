@@ -725,3 +725,213 @@ def validate_layout() -> dict:
 def validate_logic() -> dict:
     """Check schematic reference designators and net pins."""
     return _svc().validate_logic()
+
+
+@padstool("component", ("live_component_list",))
+def layout_live_components() -> dict:
+    """List PCB parts from live COM when attached, otherwise from the ASCII cache."""
+    return _svc().live_components()
+
+
+@padstool("routing", ("live_nets_list",))
+def layout_live_nets() -> dict:
+    """List PCB nets from live COM when attached, otherwise from the ASCII cache."""
+    return _svc().live_nets()
+
+
+@padstool("component")
+def layout_live_pins(ref: str | None = None) -> dict:
+    """List pins from live COM when attached. Optional ref limits to one part."""
+    return _svc().live_pins(ref)
+
+
+@padstool("board", ("live_layer_list",))
+def layout_live_layers() -> dict:
+    """List copper layers from live COM LayerName/LayerType when attached."""
+    return _svc().live_layers()
+
+
+@padstool("routing")
+def layout_live_traces(net: str | None = None) -> dict:
+    """List route segments from live COM RouteSegments when attached."""
+    return _svc().live_traces(net)
+
+
+@padstool("routing")
+def layout_live_vias() -> dict:
+    """List vias from live COM when attached, otherwise from the ASCII cache."""
+    return _svc().live_vias()
+
+
+@padstool("session", ("select_objects",))
+def layout_select(object_type: int = 9999, value: str = "", select: bool = True) -> dict:
+    """Select or deselect objects in live PADS Layout via SelectObjects."""
+    return _svc().select_objects(object_type, value, select)
+
+
+@padstool("component")
+def layout_set_orientation(ref: str, rotation: float) -> dict:
+    """Set part orientation in degrees. Uses COM Orientation when attached."""
+    return _svc().rotate_component(ref, rotation)
+
+
+@padstool("component")
+def layout_set_glued_live(ref: str, glued: bool) -> dict:
+    """Lock or unlock a part. Uses COM Glued when attached."""
+    return _svc().set_glued(ref, glued)
+
+
+@padstool("validation", ("integrity_test",))
+def layout_integrity() -> dict:
+    """Run PADS Layout IntegrityTest and return Errors when COM is attached."""
+    return _svc().integrity_test()
+
+
+@padstool("export")
+def layout_export_netlist_com(path: str) -> dict:
+    """Export a native PADS netlist file with Document.ExportNetList."""
+    return _svc().export_netlist_com(path)
+
+
+@padstool("export")
+def layout_export_rules_com(path: str) -> dict:
+    """Export native design rules with Document.ExportRules."""
+    return _svc().export_rules_com(path)
+
+
+@padstool("project", ("import_netlist",))
+def layout_import_netlist(path: str) -> dict:
+    """Import a netlist into the live Layout document with ImportNetList."""
+    return _svc().import_netlist(path)
+
+
+@padstool("project")
+def layout_eco_export(path: str) -> dict:
+    """Export an ECO file from live Layout with ExportECOFile."""
+    return _svc().eco_export(path)
+
+
+@padstool("project")
+def layout_eco_import(path: str) -> dict:
+    """Import an ECO file into live Layout with ImportECOFile."""
+    return _svc().eco_import(path)
+
+
+@padstool("validation")
+def layout_check_ascii(path: str, ignore_net: str = "") -> dict:
+    """Validate an ASCII file with Document.CheckASCII before import."""
+    return _svc().check_ascii(path, ignore_net)
+
+
+@padstool("board")
+def layout_origin_grid(origin: list[float] | None = None, grid: float | None = None) -> dict:
+    """Read or set layout origin and grid in millimetres via COM."""
+    return _svc().origin_grid(origin, grid)
+
+
+@padstool("schematic_hierarchy")
+def logic_set_active_sheet(sheet: str) -> dict:
+    """Activate a PowerLogic sheet by name or id when COM is attached."""
+    return _svc().set_active_sheet(sheet)
+
+
+@padstool("library", ("list_pads_libraries",))
+def pads_list_libraries(name: str = "") -> dict:
+    """List PADS library items from the live Application, or JSON part types offline."""
+    return _svc().list_libraries(name)
+
+
+@padstool("board", ("add_keepout",))
+def layout_add_keepout(points: list, layer: int = 0) -> dict:
+    """Add a keepout polygon. points are [x, y] pairs in millimetres."""
+    return _svc().add_keepout(points, layer)
+
+
+@padstool("board")
+def layout_list_keepouts() -> dict:
+    """List keepout polygons from the ASCII LINES/KEEPOUT section."""
+    return _svc().list_keepouts()
+
+
+@padstool("routing")
+def layout_edit_pour(name: str, points: list | None = None, net: str | None = None, layer: int | None = None) -> dict:
+    """Edit a copper pour by name. Optional new points, net, or layer."""
+    return _svc().edit_pour(name, points, net, layer)
+
+
+@padstool("routing")
+def layout_delete_pour(name: str) -> dict:
+    """Delete a copper pour by name from the ASCII LINES/COPPER section."""
+    return _svc().delete_pour(name)
+
+
+@padstool("footprint")
+def layout_list_part_decals() -> dict:
+    """List PARTDECAL names and pad heuristics parsed from the Layout ASCII."""
+    return _svc().list_part_decals()
+
+
+@padstool("footprint", ("get_padstack",))
+def layout_get_padstack(name: str) -> dict:
+    """Read pad coordinates for one PARTDECAL name from the Layout ASCII."""
+    return _svc().get_padstack(name)
+
+
+@padstool("footprint")
+def layout_apply_decal_pins() -> dict:
+    """Copy PARTDECAL pads onto parts that have no pin geometry yet."""
+    return _svc().apply_decal_pins()
+
+
+@padstool("drc")
+def layout_set_net_rules(net: str, rules: dict) -> dict:
+    """Attach per-net clearance/width hints in the MISC section."""
+    return _svc().set_net_rules(net, rules)
+
+
+@padstool("schematic_hierarchy")
+def logic_delete_sheet(sheet_id: str) -> dict:
+    """Delete a schematic sheet by id from the Logic ASCII."""
+    return _svc().delete_logic_sheet(sheet_id)
+
+
+@padstool("schematic_hierarchy")
+def logic_rename_sheet(sheet_id: str, name: str) -> dict:
+    """Rename a schematic sheet in the Logic ASCII."""
+    return _svc().rename_logic_sheet(sheet_id, name)
+
+
+@padstool("export")
+def export_ascii_sections(path: str, sections: int = -1) -> dict:
+    """Export Layout ASCII with an optional PPcbASCIISections mask (-1 = all)."""
+    return _svc().export_ascii_sections(path, sections)
+
+
+@padstool("board")
+def mgc_get_outline() -> dict:
+    """Read board outline from MGCPCB when available; otherwise ASCII BOARD lines."""
+    return _svc().mgc_get_outline()
+
+
+@padstool("board")
+def mgc_set_outline(points: list) -> dict:
+    """Set board outline through MGCPCB PutBoardOutline when that application is reachable."""
+    return _svc().mgc_set_outline(points)
+
+
+@padstool("board")
+def mgc_get_stackup() -> dict:
+    """Read physical stackup from MGCPCB when available; otherwise REMARK fallback."""
+    return _svc().mgc_get_stackup()
+
+
+@padstool("drc")
+def router_run_drc() -> dict:
+    """Probe BlazeRouter for licensed DRC. Falls back to layout_check guidance when unavailable."""
+    return _svc().router_run_drc()
+
+
+@padstool("routing")
+def router_autoroute() -> dict:
+    """Autoroute via BlazeRouter is not automated here; returns guidance only."""
+    return _svc().router_autoroute()

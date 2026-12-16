@@ -40,8 +40,9 @@ ASCII 导出调用的是 `Document.ExportASCII`：Layout 为 `(路径, sections=
 
 | 做什么 | 怎么做 |
 | --- | --- |
-| 查询器件、网络、管脚；移动、旋转、翻面、保存 | COM |
-| 原理图连线、走线、过孔、间距和线宽规则、叠层、板框 | 导出 ASCII，改完再导回 |
+| 查询器件、网络、管脚；移动、旋转、翻面、锁定、保存；SelectObjects / IntegrityTest / ExportNetList | COM（无会话时） |
+| 原理图连线、走线、过孔、间距和线宽规则、叠层、板框、禁布区 | 导出 ASCII，改完再导回 |
+| 真板框多边形 / 物理叠层 / Router DRC | MGCPCB 或 BlazeRouter（无则探测；否则返回 unsupported） |
 
 每次 ASCII 导入前都会把上一份文本放进 `work/history/`。导入后如果 PADS 里的器件数或网络数和文件不一致，就重新打开备份，不把那次编辑留下。`logic_open` 打开的是原理图副本。
 

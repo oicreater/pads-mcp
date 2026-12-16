@@ -114,7 +114,58 @@ def test_server_registers_tools():
     assert "layout_route" in names
     assert "logic_draw" in names
     assert "search_tools" in names
-    assert len(names) >= 90
+    assert "layout_live_components" in names
+    assert "layout_add_keepout" in names
+    assert "mgc_get_stackup" in names
+    assert len(names) >= 120
+
+
+def test_keepout_pour_sheets_and_live_fallback():
+    service = _service()
+    service.add_keepout([[0, 0], [5, 0], [5, 5], [0, 5]], layer=0)
+    assert service.list_keepouts()["count"] == 1
+    service.add_pour("GND", [[0, 0], [10, 0], [10, 10], [0, 10]], layer=1)
+    service.edit_pour("POUR_GND", points=[[0, 0], [8, 0], [8, 8], [0, 8]])
+    assert any(item["name"] == "POUR_GND" for item in service.query_pours()["pours"])
+    service.delete_pour("POUR_GND")
+    assert service.query_pours()["pours"] == []
+    service.add_sheet("2", "Power")
+    service.rename_logic_sheet("2", "PWR")
+    assert any(sheet["name"] == "PWR" for sheet in service.session.logic_doc.sheets)
+    service.delete_logic_sheet("2")
+    live = service.live_components()
+    assert live["via"] == "ascii"
+    select = service.select_objects()
+    assert select.get("unsupported") is True
+    mgc = service.mgc_get_stackup()
+    assert mgc.get("unsupported") is True or "fallback" in mgc
+
+
+def test_partdecal_pins_and_net_rules():
+    text = blank_layout().replace(
+        "*MISC*",
+        "\n".join(
+            [
+                "*PARTDECAL*",
+                "RES0402",
+                "1 -0.5 0 0.2",
+                "2 0.5 0 0.2",
+                "",
+                "*MISC*",
+            ]
+        ),
+    )
+    service = PadsService(MemorySession(LayoutDoc.parse(text)))
+    decals = service.list_part_decals()["decals"]
+    assert any(item["name"] == "RES0402" for item in decals)
+    service.place_component("R1", "RES0402", 10, 10)
+    assert service.apply_decal_pins()["count"] == 1
+    pins = service.get_component("R1")["pins"]
+    assert len(pins) == 2
+    service.place_component("R2", "RES0402", 20, 10, pins=[{"name": "1", "x": 20, "y": 10, "radius": 0.2}])
+    service.route("NET1", "R1.1", "R2.1", [[15, 10]], width=0.2)
+    service.set_net_rules("NET1", {"TRACK_TO_TRACK": 0.2})
+    assert any("PADS_MCP_NET_RULES NET1" in line for line in service.session.layout_doc.misc_lines)
 
 
 def test_validate_rejects_missing_part():
