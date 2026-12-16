@@ -58,7 +58,7 @@ ASCII 导出调用的是 `Document.ExportASCII`：Layout 为 `(路径, sections=
 
 `search_tools` 同时认 KiCad 里的名字。例如 `route_trace` 会指到 `layout_route`，`run_drc` 会指到 `layout_check`。
 
-完整工具名单、签名和别名见 [docs/TOOLS.md](docs/TOOLS.md)。
+完整工具名单、签名和别名见 [docs/TOOLS.md](docs/TOOLS.md)；中文版见 [docs/TOOLS.zh.md](docs/TOOLS.zh.md)。
 
 ## Cursor Skill
 
