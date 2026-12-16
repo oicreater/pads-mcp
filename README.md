@@ -58,6 +58,8 @@ ASCII 导出调用的是 `Document.ExportASCII`：Layout 为 `(路径, sections=
 
 `search_tools` 同时认 KiCad 里的名字。例如 `route_trace` 会指到 `layout_route`，`run_drc` 会指到 `layout_check`。
 
+完整工具名单、签名和别名见 [docs/TOOLS.md](docs/TOOLS.md)。
+
 ## 没有照搬的部分
 
 JLCPCB、DigiKey、Freerouting、Eagle 导入、KiCad IPC、STEP/VRML 不属于 PADS 的 COM 或 ASCII，这里不做。PADS 也没有 KiCad 那种独立的装配变体文件；`set_variant_dnp` 用器件属性标记不贴，`export_variant_bom` 按这个标记过滤。
