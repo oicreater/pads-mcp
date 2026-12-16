@@ -551,6 +551,152 @@ class LayoutDoc:
         self.lines_dirty = True
         return item
 
+    def edit_pour(
+        self,
+        name: str,
+        *,
+        points: list | None = None,
+        net: str | None = None,
+        layer: int | None = None,
+    ) -> LineItem:
+        for item in self.line_items:
+            if item.linetype != "COPPER" or item.name.lower() != name.lower():
+                continue
+            if net is not None:
+                item.net = net
+            if points is not None:
+                coords = [(float(p[0]), float(p[1])) for p in points]
+                if coords[0] != coords[-1]:
+                    coords.append(coords[0])
+                level = layer if layer is not None else (item.pieces[0].level if item.pieces else 1)
+                item.pieces = [Piece("COPCLS", 0.0, 0, level, coords)]
+                item.origin_x, item.origin_y = coords[0]
+            elif layer is not None and item.pieces:
+                item.pieces[0].level = layer
+            self.lines_dirty = True
+            return item
+        raise KeyError(name)
+
+    def delete_pour(self, name: str) -> None:
+        before = len(self.line_items)
+        self.line_items = [
+            item for item in self.line_items if not (item.linetype == "COPPER" and item.name.lower() == name.lower())
+        ]
+        if len(self.line_items) == before:
+            raise KeyError(name)
+        self.lines_dirty = True
+
+    def list_part_decals(self) -> list[dict]:
+        return [{"name": name, "pads": pads} for name, pads in self._parse_part_decals().items()]
+
+    def get_padstack(self, name: str) -> dict:
+        decals = self._parse_part_decals()
+        if name not in decals:
+            # case-insensitive
+            for key, pads in decals.items():
+                if key.lower() == name.lower():
+                    return {"name": key, "pads": pads}
+            raise KeyError(name)
+        return {"name": name, "pads": decals[name]}
+
+    def apply_decal_pins(self) -> int:
+        """Copy PARTDECAL pad geometry onto matching parts that lack pins."""
+        decals = self._parse_part_decals()
+        if not decals:
+            return 0
+        applied = 0
+        for part in self.parts:
+            if part.pins:
+                continue
+            pads = None
+            for key, value in decals.items():
+                if key.lower() == part.part_type.lower() or part.part_type.lower().endswith(key.lower()):
+                    pads = value
+                    break
+            if not pads:
+                continue
+            part.pins = [
+                Pin(
+                    str(pad.get("name", index + 1)),
+                    part.x + float(pad["x"]),
+                    part.y + float(pad["y"]),
+                    float(pad.get("radius", 0.3)),
+                )
+                for index, pad in enumerate(pads)
+            ]
+            applied += 1
+        return applied
+
+    def set_net_rules(self, net: str, rules: dict[str, float]) -> None:
+        if self.signal(net) is None:
+            raise KeyError(net)
+        block = [f"PADS_MCP_NET_RULES {net}"]
+        for key, value in rules.items():
+            block.append(f"{key} {value}")
+        # drop previous block for this net
+        cleaned: list[str] = []
+        skip = False
+        for line in self.misc_lines:
+            if line.startswith(f"PADS_MCP_NET_RULES {net}"):
+                skip = True
+                continue
+            if skip:
+                if line.startswith("PADS_MCP_") or line.startswith("RULES_SECTION") or line.startswith("*"):
+                    skip = False
+                elif re.match(r"^[A-Z_]+ ", line) and not re.match(r"^[A-Z_]+ [0-9.]+$", line):
+                    skip = False
+                else:
+                    if re.match(r"^[A-Z_]+ [0-9.]+$", line):
+                        continue
+                    skip = False
+            if not skip:
+                cleaned.append(line)
+        self.misc_lines = cleaned + block
+        self.misc_dirty = True
+
+    def _parse_part_decals(self) -> dict[str, list[dict]]:
+        body = list(self.sections.get("PARTDECAL", []))
+        if not body:
+            return {}
+        decals: dict[str, list[dict]] = {}
+        current: str | None = None
+        pads: list[dict] = []
+        # Heuristic: a header line starts a decal; later numeric triples are pads.
+        header_re = re.compile(r"^([A-Za-z][A-Za-z0-9_\-\.]*)\b")
+        pad_re = re.compile(
+            r"^([A-Za-z0-9_]+)?\s*([+-]?\d+(?:\.\d+)?)\s+([+-]?\d+(?:\.\d+)?)"
+            r"(?:\s+([+-]?\d+(?:\.\d+)?))?"
+        )
+        for raw in body:
+            line = raw.strip()
+            if not line or line.startswith("*"):
+                continue
+            if line.upper().startswith("OPEN ") or line.upper().startswith("CLOSED") or line.upper().startswith("CIRCLE"):
+                continue
+            nums = pad_re.match(line)
+            hdr = header_re.match(line)
+            token_count = len(line.split())
+            if hdr and token_count <= 3 and not re.match(r"^[+-]?\d", line):
+                if current is not None:
+                    decals[current] = pads
+                current = hdr.group(1)
+                pads = []
+                continue
+            if current is None:
+                continue
+            if nums:
+                name = nums.group(1) or str(len(pads) + 1)
+                x = to_mm(float(nums.group(2)), self.unit)
+                y = to_mm(float(nums.group(3)), self.unit)
+                radius = 0.3
+                if nums.group(4):
+                    radius = to_mm(float(nums.group(4)), self.unit)
+                # Prefer relative pad coords that look like footprint offsets
+                pads.append({"name": name, "x": x, "y": y, "radius": radius})
+        if current is not None:
+            decals[current] = pads
+        return decals
+
     def outline_points(self) -> list[tuple[float, float]]:
         for item in self.line_items:
             if item.linetype == "BOARD" and item.pieces:

@@ -1,6 +1,6 @@
 # PADS MCP 工具一览
 
-共 **98** 个工具。坐标单位为毫米，Y 向上。中文说明见 [TOOLS.zh.md](TOOLS.zh.md)。
+共 **133** 个工具。坐标单位为毫米，Y 向上。中文说明见 [TOOLS.zh.md](TOOLS.zh.md)。
 
 对话里可先调用 `search_tools` / `list_tool_categories` / `get_category_tools` 再选工具。
 `search_tools` 也认 KiCad 别名（例如 `route_trace` → `layout_route`）。
@@ -10,20 +10,20 @@
 | 分类 | 数量 |
 | --- | ---: |
 | `discovery` | 5 |
-| `session` | 6 |
-| `project` | 15 |
+| `session` | 7 |
+| `project` | 18 |
 | `schematic` | 12 |
-| `schematic_hierarchy` | 2 |
-| `board` | 9 |
-| `component` | 14 |
-| `routing` | 11 |
-| `drc` | 5 |
-| `export` | 8 |
-| `library` | 4 |
+| `schematic_hierarchy` | 5 |
+| `board` | 16 |
+| `component` | 18 |
+| `routing` | 17 |
+| `drc` | 7 |
+| `export` | 11 |
+| `library` | 5 |
 | `symbol_library` | 2 |
-| `footprint` | 1 |
+| `footprint` | 4 |
 | `variants` | 2 |
-| `validation` | 2 |
+| `validation` | 4 |
 
 ## Toolbox
 
@@ -33,8 +33,9 @@
 - **schematic**：`logic_open`, `logic_list_parts`, `logic_get_part`, `logic_list_nets`, `logic_place_part`, `logic_wire`, `logic_draw`, `logic_list_sheets`
 - **layout**：`layout_open`, `layout_get_info`, `layout_set_outline`, `layout_list_components`, `layout_move_component`, `layout_place_component`, `layout_get_pads`
 - **routing**：`layout_list_nets`, `layout_get_net`, `layout_region`, `layout_route`, `layout_route_diff_pair`, `layout_unroute`, `layout_check`
-- **library**：`list_part_types`, `get_part_type`, `list_decals`, `list_symbols`, `create_symbol`, `create_decal`
-- **export**：`export_ascii`, `export_netlist`, `export_bom`, `export_pos`, `export_gerber`, `export_drill`, `export_pdf`, `export_dxf`
+- **library**：`list_part_types`, `get_part_type`, `list_decals`, `list_symbols`, `create_symbol`, `create_decal`, `pads_list_libraries`
+- **export**：`export_ascii`, `export_netlist`, `export_bom`, `export_pos`, `export_gerber`, `export_drill`, `export_pdf`, `export_dxf`, `layout_export_netlist_com`, `layout_export_rules_com`
+- **live**：`pads_status`, `layout_live_components`, `layout_live_nets`, `layout_live_layers`, `layout_select`, `layout_integrity`
 
 ## 工具明细
 
@@ -71,7 +72,7 @@ Return the tools in a toolbox. Every tool stays callable.
 
 - 签名：`activate_toolbox(name: str) -> dict`
 
-### session（6）
+### session（7）
 
 #### `pads_status`
 
@@ -110,7 +111,14 @@ Send Enter to a visible dialog whose title contains `title`.
 
 - 签名：`pads_click_dialog(title: str, button: str = OK) -> dict`
 
-### project（15）
+#### `layout_select`
+
+Select or deselect objects in live PADS Layout via SelectObjects.
+
+- 签名：`layout_select(object_type: int = 9999, value: str = , select: bool = True) -> dict`
+- 别名：`select_objects`
+
+### project（18）
 
 #### `create_project`
 
@@ -208,6 +216,25 @@ Report whether the Layout cache has unsaved server edits.
 
 - 签名：`layout_is_dirty() -> dict`
 
+#### `layout_import_netlist`
+
+Import a netlist into the live Layout document with ImportNetList.
+
+- 签名：`layout_import_netlist(path: str) -> dict`
+- 别名：`import_netlist`
+
+#### `layout_eco_export`
+
+Export an ECO file from live Layout with ExportECOFile.
+
+- 签名：`layout_eco_export(path: str) -> dict`
+
+#### `layout_eco_import`
+
+Import an ECO file into live Layout with ImportECOFile.
+
+- 签名：`layout_eco_import(path: str) -> dict`
+
 ### schematic（12）
 
 #### `logic_list_parts`
@@ -286,7 +313,7 @@ Place several parts and nets in one transaction.
 
 - 签名：`logic_draw(parts: list[dict], nets: list[dict]) -> dict`
 
-### schematic_hierarchy（2）
+### schematic_hierarchy（5）
 
 #### `logic_list_sheets`
 
@@ -300,7 +327,25 @@ Add a schematic sheet.
 
 - 签名：`logic_add_sheet(sheet_id: str, name: str) -> dict`
 
-### board（9）
+#### `logic_set_active_sheet`
+
+Activate a PowerLogic sheet by name or id when COM is attached.
+
+- 签名：`logic_set_active_sheet(sheet: str) -> dict`
+
+#### `logic_delete_sheet`
+
+Delete a schematic sheet by id from the Logic ASCII.
+
+- 签名：`logic_delete_sheet(sheet_id: str) -> dict`
+
+#### `logic_rename_sheet`
+
+Rename a schematic sheet in the Logic ASCII.
+
+- 签名：`logic_rename_sheet(sheet_id: str, name: str) -> dict`
+
+### board（16）
 
 #### `layout_get_info`
 
@@ -365,7 +410,51 @@ Add a circular mounting-hole mark.
 - 签名：`layout_add_mounting_hole(x: float, y: float, radius: float) -> dict`
 - 别名：`add_mounting_hole`
 
-### component（14）
+#### `layout_live_layers`
+
+List copper layers from live COM LayerName/LayerType when attached.
+
+- 签名：`layout_live_layers() -> dict`
+- 别名：`live_layer_list`
+
+#### `layout_origin_grid`
+
+Read or set layout origin and grid in millimetres via COM.
+
+- 签名：`layout_origin_grid(origin: list[float] | None = None, grid: float | None = None) -> dict`
+
+#### `layout_add_keepout`
+
+Add a keepout polygon. points are [x, y] pairs in millimetres.
+
+- 签名：`layout_add_keepout(points: list, layer: int = 0) -> dict`
+- 别名：`add_keepout`
+
+#### `layout_list_keepouts`
+
+List keepout polygons from the ASCII LINES/KEEPOUT section.
+
+- 签名：`layout_list_keepouts() -> dict`
+
+#### `mgc_get_outline`
+
+Read board outline from MGCPCB when available; otherwise ASCII BOARD lines.
+
+- 签名：`mgc_get_outline() -> dict`
+
+#### `mgc_set_outline`
+
+Set board outline through MGCPCB PutBoardOutline when that application is reachable.
+
+- 签名：`mgc_set_outline(points: list) -> dict`
+
+#### `mgc_get_stackup`
+
+Read physical stackup from MGCPCB when available; otherwise REMARK fallback.
+
+- 签名：`mgc_get_stackup() -> dict`
+
+### component（18）
 
 #### `layout_list_components`
 
@@ -463,7 +552,32 @@ Flag parts that sit on each other or outside the board outline.
 - 签名：`layout_check_placement() -> dict`
 - 别名：`check_courtyard_overlaps`, `check_placement_clearance`
 
-### routing（11）
+#### `layout_live_components`
+
+List PCB parts from live COM when attached, otherwise from the ASCII cache.
+
+- 签名：`layout_live_components() -> dict`
+- 别名：`live_component_list`
+
+#### `layout_live_pins`
+
+List pins from live COM when attached. Optional ref limits to one part.
+
+- 签名：`layout_live_pins(ref: str | None = None) -> dict`
+
+#### `layout_set_orientation`
+
+Set part orientation in degrees. Uses COM Orientation when attached.
+
+- 签名：`layout_set_orientation(ref: str, rotation: float) -> dict`
+
+#### `layout_set_glued_live`
+
+Lock or unlock a part. Uses COM Glued when attached.
+
+- 签名：`layout_set_glued_live(ref: str, glued: bool) -> dict`
+
+### routing（17）
 
 #### `layout_list_nets`
 
@@ -540,7 +654,44 @@ List copper pours.
 - 签名：`layout_query_pours() -> dict`
 - 别名：`query_zones`
 
-### drc（5）
+#### `layout_live_nets`
+
+List PCB nets from live COM when attached, otherwise from the ASCII cache.
+
+- 签名：`layout_live_nets() -> dict`
+- 别名：`live_nets_list`
+
+#### `layout_live_traces`
+
+List route segments from live COM RouteSegments when attached.
+
+- 签名：`layout_live_traces(net: str | None = None) -> dict`
+
+#### `layout_live_vias`
+
+List vias from live COM when attached, otherwise from the ASCII cache.
+
+- 签名：`layout_live_vias() -> dict`
+
+#### `layout_edit_pour`
+
+Edit a copper pour by name. Optional new points, net, or layer.
+
+- 签名：`layout_edit_pour(name: str, points: list | None = None, net: str | None = None, layer: int | None = None) -> dict`
+
+#### `layout_delete_pour`
+
+Delete a copper pour by name from the ASCII LINES/COPPER section.
+
+- 签名：`layout_delete_pour(name: str) -> dict`
+
+#### `router_autoroute`
+
+Autoroute via BlazeRouter is not automated here; returns guidance only.
+
+- 签名：`router_autoroute() -> dict`
+
+### drc（7）
 
 #### `layout_get_rules`
 
@@ -576,7 +727,19 @@ Suggest a microstrip width for a target impedance using the stackup.
 
 - 签名：`layout_impedance(z_ohm: float, height_mm: float | None = None, er: float | None = None, copper_mm: float | None = None) -> dict`
 
-### export（8）
+#### `layout_set_net_rules`
+
+Attach per-net clearance/width hints in the MISC section.
+
+- 签名：`layout_set_net_rules(net: str, rules: dict) -> dict`
+
+#### `router_run_drc`
+
+Probe BlazeRouter for licensed DRC. Falls back to layout_check guidance when unavailable.
+
+- 签名：`router_run_drc() -> dict`
+
+### export（11）
 
 #### `export_bom`
 
@@ -633,7 +796,25 @@ Ask PADS CAM for a DXF plot.
 - 签名：`export_dxf(path: str | None = None) -> dict`
 - 别名：`export_pcb_dxf`
 
-### library（4）
+#### `layout_export_netlist_com`
+
+Export a native PADS netlist file with Document.ExportNetList.
+
+- 签名：`layout_export_netlist_com(path: str) -> dict`
+
+#### `layout_export_rules_com`
+
+Export native design rules with Document.ExportRules.
+
+- 签名：`layout_export_rules_com(path: str) -> dict`
+
+#### `export_ascii_sections`
+
+Export Layout ASCII with an optional PPcbASCIISections mask (-1 = all).
+
+- 签名：`export_ascii_sections(path: str, sections: int = -1) -> dict`
+
+### library（5）
 
 #### `list_part_types`
 
@@ -661,6 +842,13 @@ Read a decal from the JSON library.
 
 - 签名：`get_decal(name: str) -> dict`
 
+#### `pads_list_libraries`
+
+List PADS library items from the live Application, or JSON part types offline.
+
+- 签名：`pads_list_libraries(name: str = ) -> dict`
+- 别名：`list_pads_libraries`
+
 ### symbol_library（2）
 
 #### `list_symbols`
@@ -676,13 +864,32 @@ Save a schematic symbol description. pins are {name, x, y}.
 
 - 签名：`create_symbol(name: str, pins: list[dict]) -> dict`
 
-### footprint（1）
+### footprint（4）
 
 #### `create_decal`
 
 Save a decal description. pads are {name, x, y, radius} in millimetres relative to the origin.
 
 - 签名：`create_decal(name: str, pads: list[dict], body: dict | None = None) -> dict`
+
+#### `layout_list_part_decals`
+
+List PARTDECAL names and pad heuristics parsed from the Layout ASCII.
+
+- 签名：`layout_list_part_decals() -> dict`
+
+#### `layout_get_padstack`
+
+Read pad coordinates for one PARTDECAL name from the Layout ASCII.
+
+- 签名：`layout_get_padstack(name: str) -> dict`
+- 别名：`get_padstack`
+
+#### `layout_apply_decal_pins`
+
+Copy PARTDECAL pads onto parts that have no pin geometry yet.
+
+- 签名：`layout_apply_decal_pins() -> dict`
 
 ### variants（2）
 
@@ -698,7 +905,7 @@ BOM with that variant's DNP parts removed.
 
 - 签名：`export_variant_bom(variant: str) -> dict`
 
-### validation（2）
+### validation（4）
 
 #### `validate_layout`
 
@@ -711,3 +918,17 @@ Check reference designators and that each net is a pin tree.
 Check schematic reference designators and net pins.
 
 - 签名：`validate_logic() -> dict`
+
+#### `layout_integrity`
+
+Run PADS Layout IntegrityTest and return Errors when COM is attached.
+
+- 签名：`layout_integrity() -> dict`
+- 别名：`integrity_test`
+
+#### `layout_check_ascii`
+
+Validate an ASCII file with Document.CheckASCII before import.
+
+- 签名：`layout_check_ascii(path: str, ignore_net: str = ) -> dict`
+

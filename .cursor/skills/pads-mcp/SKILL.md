@@ -50,13 +50,14 @@ Do not use other EDA MCP servers (for example KiCad) for PADS tasks.
 | Need | Start with |
 | --- | --- |
 | Connectivity | `pads_status` |
+| Live COM queries | `layout_live_components`, `layout_live_nets`, `layout_live_layers`, `layout_select` |
 | Open / save | `logic_open`, `layout_open`, `logic_save`, `layout_save` |
 | Schematic parts / nets | `logic_list_parts`, `logic_place_part`, `logic_wire`, `logic_draw` |
-| Board outline / stackup | `layout_set_outline`, `layout_get_stackup`, `layout_set_stackup` |
+| Board outline / stackup / keepout | `layout_set_outline`, `layout_add_keepout`, `mgc_get_stackup` |
 | Place / move parts | `layout_list_components`, `layout_place_component`, `layout_move_component` |
 | Route / unroute | `layout_route`, `layout_route_diff_pair`, `layout_unroute` |
-| Clearance / rules | `layout_check`, `layout_get_rules`, `layout_set_rules` |
-| Export | `export_bom`, `export_netlist`, `export_ascii`, `export_gerber`, … |
+| Clearance / rules | `layout_check`, `layout_integrity`, `layout_get_rules`, `layout_set_rules` |
+| Export | `export_bom`, `layout_export_netlist_com`, `export_ascii`, `export_gerber`, … |
 
 KiCad-style names work in `search_tools` (for example `route_trace` → `layout_route`, `run_drc` → `layout_check`).
 

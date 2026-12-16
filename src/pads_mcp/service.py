@@ -62,6 +62,7 @@ TOOLBOXES = {
         "list_symbols",
         "create_symbol",
         "create_decal",
+        "pads_list_libraries",
     ],
     "export": [
         "export_ascii",
@@ -72,6 +73,16 @@ TOOLBOXES = {
         "export_drill",
         "export_pdf",
         "export_dxf",
+        "layout_export_netlist_com",
+        "layout_export_rules_com",
+    ],
+    "live": [
+        "pads_status",
+        "layout_live_components",
+        "layout_live_nets",
+        "layout_live_layers",
+        "layout_select",
+        "layout_integrity",
     ],
 }
 
@@ -388,6 +399,15 @@ class PadsService:
         return {"moved": [move["ref"] for move in moves]}
 
     def rotate_component(self, ref: str, rotation: float) -> dict:
+        live = getattr(self.session, "rotate_component_live", None)
+        if live and self.session.kind == "com":
+            live(ref, rotation)
+            try:
+                self.session.layout_doc.rotate_part(ref, rotation)
+            except KeyError:
+                pass
+            return {"ref": ref, "rotation": rotation, "via": "com"}
+
         def edit(doc):
             doc.rotate_part(ref, rotation)
 
@@ -395,6 +415,15 @@ class PadsService:
         return self.session.layout_doc.part(ref).to_dict()
 
     def flip_component(self, ref: str, bottom: bool | None = None) -> dict:
+        live = getattr(self.session, "flip_component_live", None)
+        if live and self.session.kind == "com":
+            mirrored = live(ref, bottom)
+            try:
+                self.session.layout_doc.flip_part(ref, mirrored)
+            except KeyError:
+                pass
+            return {"ref": ref, "mirrored": mirrored, "via": "com"}
+
         def edit(doc):
             doc.flip_part(ref, bottom)
 
@@ -409,6 +438,15 @@ class PadsService:
         return {"deleted": ref}
 
     def set_glued(self, ref: str, glued: bool) -> dict:
+        live = getattr(self.session, "set_glued_live", None)
+        if live and self.session.kind == "com":
+            live(ref, glued)
+            try:
+                self.session.layout_doc.set_glued(ref, glued)
+            except KeyError:
+                pass
+            return {"ref": ref, "glued": glued, "via": "com"}
+
         def edit(doc):
             doc.set_glued(ref, glued)
 
@@ -584,11 +622,85 @@ class PadsService:
 
     def query_pours(self) -> dict:
         pours = [
-            {"name": item.name, "net": item.net, "pieces": len(item.pieces)}
+            {
+                "name": item.name,
+                "net": item.net,
+                "pieces": len(item.pieces),
+                "points": list(item.pieces[0].coords) if item.pieces else [],
+            }
             for item in self.session.layout_doc.line_items
             if item.linetype == "COPPER"
         ]
         return {"pours": pours}
+
+    def edit_pour(self, name: str, points: list | None = None, net: str | None = None, layer: int | None = None) -> dict:
+        def edit(doc):
+            doc.edit_pour(name, points=points, net=net, layer=layer)
+
+        self.session.mutate_layout(edit)
+        return self.query_pours()
+
+    def delete_pour(self, name: str) -> dict:
+        def edit(doc):
+            doc.delete_pour(name)
+
+        self.session.mutate_layout(edit)
+        return {"deleted": name}
+
+    def add_keepout(self, points: list, layer: int = 0) -> dict:
+        def edit(doc):
+            doc.add_keepout([(float(p[0]), float(p[1])) for p in points], layer)
+
+        self.session.mutate_layout(edit)
+        return {"points": len(points), "layer": layer}
+
+    def list_keepouts(self) -> dict:
+        items = [
+            {
+                "name": item.name,
+                "layer": item.pieces[0].level if item.pieces else 0,
+                "points": list(item.pieces[0].coords) if item.pieces else [],
+            }
+            for item in self.session.layout_doc.line_items
+            if item.linetype == "KEEPOUT"
+        ]
+        return {"keepouts": items, "count": len(items)}
+
+    def list_part_decals(self) -> dict:
+        return {"decals": self.session.layout_doc.list_part_decals()}
+
+    def get_padstack(self, name: str) -> dict:
+        return self.session.layout_doc.get_padstack(name)
+
+    def apply_decal_pins(self) -> dict:
+        applied = {"count": 0}
+
+        def edit(doc):
+            applied["count"] = doc.apply_decal_pins()
+
+        self.session.mutate_layout(edit)
+        return applied
+
+    def set_net_rules(self, net: str, rules: dict) -> dict:
+        def edit(doc):
+            doc.set_net_rules(net, {str(k).upper(): float(v) for k, v in rules.items()})
+
+        self.session.mutate_layout(edit)
+        return {"net": net, "rules": rules}
+
+    def delete_logic_sheet(self, sheet_id: str) -> dict:
+        def edit(doc):
+            doc.delete_sheet(sheet_id)
+
+        self.session.mutate_logic(edit)
+        return {"deleted": sheet_id, "sheets": self.session.logic_doc.sheets}
+
+    def rename_logic_sheet(self, sheet_id: str, name: str) -> dict:
+        def edit(doc):
+            doc.rename_sheet(sheet_id, name)
+
+        self.session.mutate_logic(edit)
+        return {"id": sheet_id, "name": name, "sheets": self.session.logic_doc.sheets}
 
     def get_rules(self) -> dict:
         return {"rules": self.session.layout_doc.clearance_rules(), "unit": "mm"}
@@ -752,6 +864,207 @@ class PadsService:
         data = self.bom(variant)
         data["variant"] = variant
         return data
+
+    def _require_com(self, method: str):
+        fn = getattr(self.session, method, None)
+        if self.session.kind != "com" or fn is None:
+            return None
+        return fn
+
+    def live_components(self) -> dict:
+        fn = self._require_com("live_components")
+        if fn:
+            rows = fn()
+            return {"via": "com", "components": rows, "count": len(rows)}
+        return {"via": "ascii", **self.list_components()}
+
+    def live_nets(self) -> dict:
+        fn = self._require_com("live_nets")
+        if fn:
+            rows = fn()
+            return {"via": "com", "nets": rows, "count": len(rows)}
+        return {"via": "ascii", **self.list_nets()}
+
+    def live_pins(self, ref: str | None = None) -> dict:
+        fn = self._require_com("live_pins")
+        if fn:
+            rows = fn(ref)
+            return {"via": "com", "pins": rows, "count": len(rows)}
+        pads = self.get_pads(ref=ref).get("pads", [])
+        return {"via": "ascii", "pins": pads, "count": len(pads)}
+
+    def live_layers(self) -> dict:
+        fn = self._require_com("live_layers")
+        if fn:
+            return {"via": "com", **fn()}
+        return {"via": "ascii", **self.list_layers()}
+
+    def live_traces(self, net: str | None = None) -> dict:
+        fn = self._require_com("live_traces")
+        if fn:
+            rows = fn(net)
+            return {"via": "com", "tracks": rows, "count": len(rows)}
+        return {"via": "ascii", **self.query_traces(net)}
+
+    def live_vias(self) -> dict:
+        fn = self._require_com("live_vias")
+        if fn:
+            rows = fn()
+            return {"via": "com", "vias": rows, "count": len(rows)}
+        return {"via": "ascii", **self.summarize_vias()}
+
+    def select_objects(self, object_type: int = 9999, value: str = "", select: bool = True) -> dict:
+        fn = self._require_com("select_objects")
+        if not fn:
+            return {
+                "unsupported": True,
+                "reason": "SelectObjects requires a live PADS Layout COM session.",
+            }
+        return fn(object_type, value, select)
+
+    def integrity_test(self) -> dict:
+        fn = self._require_com("integrity_test")
+        if not fn:
+            return {
+                "unsupported": True,
+                "reason": "IntegrityTest requires a live PADS Layout COM session.",
+            }
+        return fn()
+
+    def export_netlist_com(self, path: str) -> dict:
+        fn = self._require_com("export_netlist_com")
+        if not fn:
+            return {"unsupported": True, "reason": "ExportNetList requires live PADS COM."}
+        return fn(path)
+
+    def export_rules_com(self, path: str) -> dict:
+        fn = self._require_com("export_rules_com")
+        if not fn:
+            return {"unsupported": True, "reason": "ExportRules requires live PADS COM."}
+        return fn(path)
+
+    def import_netlist(self, path: str) -> dict:
+        fn = self._require_com("import_netlist_com")
+        if not fn:
+            return {"unsupported": True, "reason": "ImportNetList requires live PADS COM."}
+        return fn(path)
+
+    def eco_export(self, path: str) -> dict:
+        fn = self._require_com("eco_export")
+        if not fn:
+            return {"unsupported": True, "reason": "ExportECOFile requires live PADS COM."}
+        return fn(path)
+
+    def eco_import(self, path: str) -> dict:
+        fn = self._require_com("eco_import")
+        if not fn:
+            return {"unsupported": True, "reason": "ImportECOFile requires live PADS COM."}
+        return fn(path)
+
+    def check_ascii(self, path: str, ignore_net: str = "") -> dict:
+        fn = self._require_com("check_ascii_com")
+        if not fn:
+            return {"unsupported": True, "reason": "CheckASCII requires live PADS COM."}
+        return fn(path, ignore_net)
+
+    def origin_grid(self, origin: list[float] | None = None, grid: float | None = None) -> dict:
+        fn = self._require_com("origin_grid")
+        if not fn:
+            return {
+                "unsupported": True,
+                "reason": "Origin/grid COM properties require a live PADS Layout session.",
+            }
+        return fn(origin, grid)
+
+    def list_libraries(self, name: str = "") -> dict:
+        fn = self._require_com("list_libraries_com")
+        if not fn:
+            design = sorted({part.part_type for part in self.session.layout_doc.parts})
+            library = [record["name"] for record in library_store.list_records("part_types")]
+            return {
+                "via": "json",
+                "items": [{"name": item, "type": "part_type"} for item in library],
+                "design": design,
+                "count": len(library),
+            }
+        return {"via": "com", **fn(name)}
+
+    def set_active_sheet(self, sheet: str) -> dict:
+        fn = self._require_com("set_active_sheet")
+        if not fn:
+            sheets = self.session.logic_doc.sheets
+            match = next((item for item in sheets if item["id"] == sheet or item["name"] == sheet), None)
+            if match is None:
+                raise PadsError(f"sheet {sheet} not found")
+            return {"via": "ascii", "active": match, "sheets": sheets}
+        return {"via": "com", **fn(sheet)}
+
+    def export_ascii_sections(self, path: str, sections: int = -1) -> dict:
+        fn = self._require_com("export_ascii_sections")
+        if not fn:
+            text = self.session.layout_doc.dumps()
+            Path(path).write_text(text, encoding="utf-8")
+            return {"via": "ascii", "path": path, "sections": sections, "size": len(text)}
+        return {"via": "com", **fn(path, sections)}
+
+    def mgc_get_outline(self) -> dict:
+        fn = self._require_com("mgc_outline")
+        if not fn:
+            return {
+                "unsupported": True,
+                "reason": "True board outline polygons live on MGCPCB.Application, not IPowerPCBDoc.",
+                "fallback_outline": self.session.layout_doc.outline_points(),
+            }
+        try:
+            return fn(None)
+        except PadsError as exc:
+            return {"unsupported": True, "reason": str(exc), "fallback_outline": self.session.layout_doc.outline_points()}
+
+    def mgc_set_outline(self, points: list) -> dict:
+        fn = self._require_com("mgc_outline")
+        if not fn:
+            return {
+                "unsupported": True,
+                "reason": "PutBoardOutline requires MGCPCB.Application. Use layout_set_outline for ASCII BOARD lines.",
+            }
+        return fn(points)
+
+    def mgc_get_stackup(self) -> dict:
+        fn = self._require_com("mgc_stackup")
+        if not fn:
+            return {
+                "unsupported": True,
+                "reason": "Physical stackup is on MGCPCB, not PowerPCB. ASCII fallback is REMARK-based.",
+                "fallback": self.session.layout_doc.stackup(),
+            }
+        try:
+            return fn()
+        except PadsError as exc:
+            return {"unsupported": True, "reason": str(exc), "fallback": self.session.layout_doc.stackup()}
+
+    def router_run_drc(self) -> dict:
+        fn = self._require_com("router_capability")
+        if not fn:
+            return {
+                "unsupported": True,
+                "reason": "BlazeRouter DRC needs a Router license. Use layout_check for geometric clearance.",
+            }
+        info = fn()
+        if info.get("unsupported"):
+            return info
+        return {
+            "unsupported": True,
+            "reason": "Router is reachable but pads-mcp does not drive BlazeRouterChecker yet.",
+            "router": info,
+            "fallback": "layout_check",
+        }
+
+    def router_autoroute(self) -> dict:
+        return {
+            "unsupported": True,
+            "reason": "Autoroute requires BlazeRouter and is not automated in this MCP build.",
+            "hint": "Use layout_route for explicit paths, or run Router inside PADS.",
+        }
 
     def screenshot(self, region: list[float] | None = None) -> dict:
         if os.name != "nt":
