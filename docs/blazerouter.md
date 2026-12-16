@@ -1,6 +1,6 @@
 # PADS Router (BlazeRouter) COM notes
 
-Read-only probe against PADS VX.2.3 on a Windows host with `powerbre.tlb`. No secrets.
+Read-only probe against PADS VX.2.3 on a Windows host with `powerbre.tlb`. No secrets. Chinese: [blazerouter.zh.md](blazerouter.zh.md).
 
 ## Attach
 
