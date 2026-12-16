@@ -60,6 +60,12 @@ ASCII 导出调用的是 `Document.ExportASCII`：Layout 为 `(路径, sections=
 
 完整工具名单、签名和别名见 [docs/TOOLS.md](docs/TOOLS.md)。
 
+## Cursor Skill
+
+仓库内技能：[`.cursor/skills/pads-mcp/SKILL.md`](.cursor/skills/pads-mcp/SKILL.md)。
+
+在 Cursor **Agent** 对话里用 `/pads-mcp` 或写「用 pads MCP …」，Agent 会按该 skill 只走 MCP 服务器 `pads`（先 `pads_status`，再 `search_tools` / 具体工具）。把该目录复制到 `%USERPROFILE%\.cursor\skills\pads-mcp\` 后，任意工程对话都能调用。
+
 ## 没有照搬的部分
 
 JLCPCB、DigiKey、Freerouting、Eagle 导入、KiCad IPC、STEP/VRML 不属于 PADS 的 COM 或 ASCII，这里不做。PADS 也没有 KiCad 那种独立的装配变体文件；`set_variant_dnp` 用器件属性标记不贴，`export_variant_bom` 按这个标记过滤。
