@@ -13,6 +13,7 @@ import shutil
 import sys
 import tempfile
 import threading
+import time
 from concurrent.futures import Future
 from datetime import datetime
 from pathlib import Path
@@ -636,23 +637,334 @@ class LiveSession(MemorySession):
         return self.call(apply)
 
     def router_capability(self) -> dict:
+        return self.router_status()
+
+    def router_status(self) -> dict:
         def apply():
-            try:
-                app = self._client.Dispatch("BlazeRouter.Application")
-            except Exception as exc:
+            app, how = self._router_app()
+            if app is None:
                 return {
                     "unsupported": True,
-                    "reason": f"BlazeRouter not available: {exc}",
-                    "hint": "Install/license PADS Router (powerbre).",
+                    "available": False,
+                    "reason": how,
+                    "hint": "Install/license PADS Router (BlazeRouter / powerbre).",
+                    "fallback": "layout_autoroute",
                 }
-            version = None
+            started = "dispatch" in how
+            info = {
+                "available": True,
+                "attach": how,
+                "version": _safe_str(getattr(app, "Version", None)),
+                "visible": _safe_bool(getattr(app, "Visible", None)),
+                "document": None,
+                "strategy": None,
+                "license": {},
+                "unroute_count": None,
+            }
             try:
-                version = str(app.Version)
+                app.Visible = True
             except Exception:
                 pass
-            return {"available": True, "version": version}
+            for license_id in range(0, 16):
+                try:
+                    avail = bool(app.IsLicenseAvailable(license_id))
+                    acquired = bool(app.IsLicenseAcquired(license_id))
+                    if avail or acquired:
+                        info["license"][str(license_id)] = {"available": avail, "acquired": acquired}
+                except Exception:
+                    break
+            try:
+                strat = app.ActiveStrategy
+                info["strategy"] = _safe_name(strat) or _safe_str(strat)
+            except Exception:
+                pass
+            try:
+                doc = app.ActiveDocument
+                if doc is not None:
+                    info["document"] = _doc_name_from_doc(doc)
+                    try:
+                        info["unroute_count"] = int(doc.UnrouteCount)
+                    except Exception:
+                        pass
+            except Exception:
+                pass
+            info["started_by_mcp"] = started and info["document"] is None
+            return info
 
         return self.call(apply)
+
+    def router_open(self, path: str, *, no_lock: bool = False) -> dict:
+        def apply():
+            app, how = self._router_app(required=True)
+            try:
+                app.Visible = True
+            except Exception:
+                pass
+            method = app.OpenDocumentNoLock if no_lock and hasattr(app, "OpenDocumentNoLock") else app.OpenDocument
+            doc = method(path)
+            name = _doc_name_from_doc(doc) or path
+            unroute = None
+            try:
+                unroute = int(doc.UnrouteCount)
+            except Exception:
+                pass
+            return {"path": name, "attach": how, "unroute_count": unroute}
+
+        return self.call(apply)
+
+    def router_unroute(self) -> dict:
+        def apply():
+            doc = self._router_document()
+            before = _safe_int(getattr(doc, "UnrouteCount", None))
+            doc.Unroute()
+            after = _safe_int(getattr(doc, "UnrouteCount", None))
+            return {"before": before, "after": after, "unroute_count": after}
+
+        return self.call(apply)
+
+    def router_errors(self) -> dict:
+        def apply():
+            doc = self._router_document()
+            errors = []
+            try:
+                for err in _iter_objs(doc.Errors):
+                    errors.append(
+                        {
+                            "name": _safe_str(getattr(err, "Name", None)),
+                            "text": _safe_str(
+                                getattr(err, "Text", None)
+                                or getattr(err, "Description", None)
+                                or getattr(err, "Message", None)
+                            ),
+                        }
+                    )
+            except Exception as exc:
+                return {"errors": [], "count": 0, "warning": str(exc)}
+            return {"errors": errors, "count": len(errors)}
+
+        return self.call(apply)
+
+    def router_run_drc(self) -> dict:
+        def apply():
+            doc = self._router_document()
+            checker = getattr(doc, "Checker", None)
+            used = None
+            if checker is not None:
+                # VX.2.3 powerbre.tlb: Checker.Run is a Boolean propget/propput.
+                try:
+                    checker.Run = True
+                    used = "Checker.Run=True"
+                    _wait_blaze_flag(checker, "CheckerComplete", timeout_s=180.0)
+                except Exception:
+                    used = None
+                    for name in ("Check", "Verify", "CheckDesign", "DoCheck"):
+                        method = getattr(checker, name, None)
+                        if callable(method):
+                            method()
+                            used = f"Checker.{name}"
+                            break
+            if used is None:
+                app, _ = self._router_app(required=True)
+                for command in ("Check", "DRC", "DesignRuleCheck", "Check Design Rules"):
+                    try:
+                        app.ModelessCmd(command)
+                        used = f"ModelessCmd:{command}"
+                        break
+                    except Exception:
+                        continue
+            if used is None:
+                raise PadsError("BlazeRouter Checker.Run could not be set; ModelessCmd also failed")
+            err_list = []
+            try:
+                for err in _iter_objs(doc.Errors):
+                    err_list.append(
+                        {
+                            "name": _safe_str(getattr(err, "Name", None)),
+                            "text": _safe_str(
+                                getattr(err, "Text", None)
+                                or getattr(err, "Description", None)
+                                or getattr(err, "Message", None)
+                            ),
+                        }
+                    )
+            except Exception:
+                pass
+            total = None
+            if checker is not None:
+                total = _safe_int(getattr(checker, "TotalErrorCount", None))
+            return {
+                "via": "blazerouter",
+                "method": used,
+                "errors": err_list,
+                "count": len(err_list),
+                "total_error_count": total,
+            }
+
+        return self.call(apply)
+
+    def router_autoroute(self, nets: list[str] | None = None, dry_run: bool = False) -> dict:
+        def apply():
+            doc = self._router_document()
+            before = _safe_int(getattr(doc, "UnrouteCount", None))
+            if dry_run:
+                pending = []
+                try:
+                    for conn in _iter_objs(getattr(doc, "Connections", None)):
+                        pending.append({"name": _safe_name(conn) or _safe_str(conn)})
+                except Exception:
+                    pass
+                return {
+                    "via": "blazerouter",
+                    "dry_run": True,
+                    "unroute_count": before,
+                    "pending_connections": pending[:200],
+                    "pending_count": len(pending),
+                    "nets": nets,
+                }
+            router = getattr(doc, "Router", None)
+            used = None
+            if router is not None:
+                if nets:
+                    # Best-effort selection, then Route() for selected objects.
+                    for net in nets:
+                        try:
+                            doc.SelectObjects(9999, net, True)
+                        except Exception:
+                            pass
+                    method = getattr(router, "Route", None)
+                    if callable(method):
+                        method()
+                        used = "Router.Route()"
+                if used is None:
+                    # Strategy autoroute: Boolean Run propput (CHM / typelib).
+                    try:
+                        router.Run = True
+                        used = "Router.Run=True"
+                    except Exception:
+                        used = None
+                if used is not None:
+                    _wait_blaze_flag(router, "RouteComplete", timeout_s=900.0)
+            if used is None:
+                app, _ = self._router_app(required=True)
+                for command in ("Autoroute", "Auto Route", "Route", "Start Routing"):
+                    try:
+                        app.ModelessCmd(command)
+                        used = f"ModelessCmd:{command}"
+                        break
+                    except Exception:
+                        continue
+            if used is None:
+                raise PadsError("BlazeRouter Router.Run/Route unavailable; ModelessCmd also failed")
+            try:
+                doc.Save()
+            except Exception:
+                pass
+            after = _safe_int(getattr(doc, "UnrouteCount", None))
+            if after is None and router is not None:
+                after = _safe_int(getattr(router, "UnroutedCount", None))
+            return {
+                "via": "blazerouter",
+                "method": used,
+                "unroute_before": before,
+                "unroute_after": after,
+                "nets": nets,
+            }
+
+        result = self.call(apply)
+        # Pull copper back into PowerPCB ASCII cache when possible.
+        try:
+            self.refresh_layout()
+            result["layout_refreshed"] = True
+        except Exception as exc:
+            result["layout_refreshed"] = False
+            result["refresh_warning"] = str(exc)
+        return result
+
+    def router_list_strategies(self) -> dict:
+        def apply():
+            app, _ = self._router_app(required=True)
+            active = getattr(app, "ActiveStrategy", None)
+            passes = []
+            name = _safe_name(active) or _safe_str(active)
+            try:
+                collection = getattr(active, "Passes", None) or getattr(active, "StrategyPasses", None)
+                for item in _iter_objs(collection):
+                    passes.append({"name": _safe_name(item) or _safe_str(item)})
+            except Exception:
+                pass
+            strategies = []
+            for attr in ("Strategies", "StrategyList"):
+                try:
+                    for item in _iter_objs(getattr(app, attr, None)):
+                        strategies.append(_safe_name(item) or _safe_str(item))
+                except Exception:
+                    continue
+                if strategies:
+                    break
+            return {
+                "active": name,
+                "passes": passes,
+                "count": len(passes),
+                "strategies": [item for item in strategies if item],
+            }
+
+        return self.call(apply)
+
+    def router_set_strategy(self, name: str) -> dict:
+        def apply():
+            app, _ = self._router_app(required=True)
+            # Prefer ActiveStrategy assignment, then Preference / ModelessCmd.
+            try:
+                app.ActiveStrategy = name
+                return {"active": name, "method": "ActiveStrategy"}
+            except Exception:
+                pass
+            try:
+                app.Preference("ActiveStrategy", name)
+                return {"active": name, "method": "Preference"}
+            except Exception:
+                pass
+            try:
+                app.ModelessCmd(f"Strategy {name}")
+                return {"active": name, "method": "ModelessCmd"}
+            except Exception as exc:
+                raise PadsError(f"cannot set strategy {name}: {exc}") from exc
+
+        return self.call(apply)
+
+    def _router_app(self, required: bool = False):
+        errors = []
+        for prog in ("BlazeRouter.Application", "BlazeRouter.Application.62", "PADS Router.Application"):
+            try:
+                return self._client.GetActiveObject(prog), f"GetActiveObject:{prog}"
+            except Exception as exc:
+                errors.append(f"GetActiveObject {prog}: {exc}")
+        for prog in ("BlazeRouter.Application", "BlazeRouter.Application.62"):
+            try:
+                return self._client.Dispatch(prog), f"Dispatch:{prog}"
+            except Exception as exc:
+                errors.append(f"Dispatch {prog}: {exc}")
+        # CLSID from powerbre.tlb Application coclass on VX.2.3
+        clsid = "{6915ECC7-6E3E-1014-8BBB-EDE9F991C0EA}"
+        try:
+            return self._client.Dispatch(clsid), f"Dispatch:{clsid}"
+        except Exception as exc:
+            errors.append(f"Dispatch CLSID: {exc}")
+        detail = "; ".join(errors)
+        if required:
+            raise PadsError(f"cannot attach BlazeRouter: {detail}")
+        return None, detail
+
+    def _router_document(self):
+        app, _ = self._router_app(required=True)
+        doc = getattr(app, "ActiveDocument", None)
+        if doc is None:
+            # Fall back to the PCB open in PowerPCB.
+            layout_path = _doc_name(self._attach("layout", launch=False))
+            if not layout_path:
+                raise PadsError("BlazeRouter has no active document; call router_open with a .pcb path")
+            doc = app.OpenDocument(layout_path)
+        return doc
 
     def _mgc_app(self):
         layout = self._application("layout")
@@ -890,6 +1202,56 @@ def _safe_int(value) -> int | None:
         return int(value)
     except Exception:
         return None
+
+
+def _safe_str(value) -> str | None:
+    if value is None:
+        return None
+    try:
+        text = str(value)
+    except Exception:
+        return None
+    return text or None
+
+
+def _safe_bool(value) -> bool | None:
+    if value is None:
+        return None
+    try:
+        return bool(value)
+    except Exception:
+        return None
+
+
+def _doc_name_from_doc(doc) -> str | None:
+    if doc is None:
+        return None
+    for attr in ("FullName", "path", "Path", "Name"):
+        try:
+            value = getattr(doc, attr)
+        except Exception:
+            continue
+        if value:
+            return str(value)
+    return None
+
+
+def _wait_blaze_flag(obj, attr: str, *, timeout_s: float = 120.0, poll_s: float = 0.25) -> bool:
+    """Poll a BlazeRouter completion flag (RouteComplete / CheckerComplete)."""
+    if obj is None:
+        return False
+    deadline = time.time() + timeout_s
+    saw = False
+    while time.time() < deadline:
+        try:
+            value = getattr(obj, attr)
+        except Exception:
+            return saw
+        saw = True
+        if bool(value):
+            return True
+        time.sleep(poll_s)
+    return False
 
 
 def _get_xy(obj, name: str) -> float | None:

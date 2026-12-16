@@ -56,17 +56,20 @@ Do not use other EDA MCP servers (for example KiCad) for PADS tasks.
 | Board outline / stackup / keepout | `layout_set_outline`, `layout_add_keepout`, `mgc_get_stackup` |
 | Place / move parts | `layout_list_components`, `layout_place_component`, `layout_move_component` |
 | Route / unroute | `layout_route`, `layout_route_diff_pair`, `layout_unroute` |
-| Clearance / rules | `layout_check`, `layout_integrity`, `layout_get_rules`, `layout_set_rules` |
+| Autoroute (Router license) | `router_status`, `router_open`, `router_autoroute`, `router_unroute`, `router_list_strategies` |
+| Autoroute (no Router) | `layout_autoroute` then `layout_check` |
+| Clearance / rules | `layout_check`, `router_run_drc`, `layout_integrity`, `layout_get_rules`, `layout_set_rules` |
 | Export | `export_bom`, `layout_export_netlist_com`, `export_ascii`, `export_gerber`, … |
 
-KiCad-style names work in `search_tools` (for example `route_trace` → `layout_route`, `run_drc` → `layout_check`).
+KiCad-style names work in `search_tools` (for example `route_trace` → `layout_route`, `run_drc` → `layout_check`, `autoroute` → `layout_autoroute`).
 
 ## Safety
 
 - Do not drive the same design from two clients at once.
 - `logic_open` may work on a copy; say so if a path looks like a history/copy file.
-- Destructive deletes and unroutes need the user intent clear in the latest message.
+- Destructive deletes, `router_unroute`, and full-board `router_autoroute` need the user intent clear in the latest message; prefer `dry_run=True` first when unsure.
 - Gerber/drill/PDF/DXF may return `unsupported` when PADS CAM methods are absent; report that instead of faking files.
+- Do not pretend BlazeRouter succeeded when `router_*` returns `unsupported` — use `layout_autoroute` instead.
 
 ## How the user invokes this
 

@@ -295,7 +295,9 @@ class LayoutDoc:
     def _section_body(self, name: str) -> list[str]:
         if name == "PART" and self.parts_dirty:
             return self._dump_parts()
-        if name == "ROUTE" and (self.route_dirty or "ROUTE" not in self.sections):
+        if name == "ROUTE" and (
+            self.route_dirty or self.signals or "ROUTE" not in self.sections
+        ):
             return self._dump_route()
         if name == "LINES" and self.lines_dirty:
             return self._dump_lines()

@@ -42,11 +42,11 @@ ASCII 导出调用的是 `Document.ExportASCII`：Layout 为 `(路径, sections=
 | --- | --- |
 | 查询器件、网络、管脚；移动、旋转、翻面、锁定、保存；SelectObjects / IntegrityTest / ExportNetList | COM（无会话时） |
 | 原理图连线、走线、过孔、间距和线宽规则、叠层、板框、禁布区 | 导出 ASCII，改完再导回 |
-| 真板框多边形 / 物理叠层 / Router DRC | MGCPCB 或 BlazeRouter（无则探测；否则返回 unsupported） |
+| 真板框多边形 / 物理叠层 / Router DRC·自动布线 | MGCPCB 或 BlazeRouter COM；无 Router 时用 `layout_autoroute` / `layout_check` |
 
 每次 ASCII 导入前都会把上一份文本放进 `work/history/`。导入后如果 PADS 里的器件数或网络数和文件不一致，就重新打开备份，不把那次编辑留下。`logic_open` 打开的是原理图副本。
 
-`layout_check` 用走线和焊盘几何做间距检查，不调用 PADS Router，也不需要 Router 许可。Gerber、钻孔、PDF、DXF 只在活动文档真有 CAM 导出方法时才会生成；否则工具返回 `unsupported`。
+`layout_check` 用走线和焊盘几何做间距检查，不调用 PADS Router，也不需要 Router 许可。有 PADS Router 许可时用 `router_autoroute` / `router_run_drc`（BlazeRouter COM：`Router.Run` / `Checker.Run`）；否则用 `layout_autoroute` 做网格 A* 写入 ASCII `*ROUTE*`。详见 [docs/blazerouter.md](docs/blazerouter.md) / [中文](docs/blazerouter.zh.md)。Gerber、钻孔、PDF、DXF 只在活动文档真有 CAM 导出方法时才会生成；否则工具返回 `unsupported`。
 
 ## 发现工具
 

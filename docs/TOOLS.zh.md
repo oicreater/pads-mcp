@@ -1,45 +1,46 @@
 # PADS MCP 工具一览（中文）
 
-共 **133** 个工具。坐标单位为**毫米**，Y 向上。
+共 **140** 个工具。坐标单位为**毫米**，Y 向上。
 
 英文版见 [TOOLS.md](TOOLS.md)。对话里可先调用 `search_tools` / `list_tool_categories` / `get_category_tools`。
 `search_tools` 也认 KiCad 别名（例如 `route_trace` → `layout_route`）。
 
 ## 分类汇总
 
-| 分类 | 英文键 | 数量 |
-| --- | --- | ---: |
-| 发现 | `discovery` | 5 |
-| 会话 | `session` | 7 |
-| 工程 | `project` | 18 |
-| 原理图 | `schematic` | 12 |
-| 原理图层次 | `schematic_hierarchy` | 5 |
-| 板框与层 | `board` | 16 |
-| 器件 | `component` | 18 |
-| 布线 | `routing` | 17 |
-| 规则与检查 | `drc` | 7 |
-| 导出 | `export` | 11 |
-| 器件库 | `library` | 5 |
-| 符号库 | `symbol_library` | 2 |
-| 封装 | `footprint` | 4 |
-| 装配变体 | `variants` | 2 |
-| 校验 | `validation` | 4 |
+| 分类 | 数量 |
+| --- | ---: |
+| `discovery` | 5 |
+| `session` | 8 |
+| `project` | 19 |
+| `schematic` | 12 |
+| `schematic_hierarchy` | 5 |
+| `board` | 16 |
+| `component` | 18 |
+| `routing` | 21 |
+| `drc` | 8 |
+| `export` | 11 |
+| `library` | 5 |
+| `symbol_library` | 2 |
+| `footprint` | 4 |
+| `variants` | 2 |
+| `validation` | 4 |
 
-## 工具箱（Toolbox）
+## Toolbox
 
 用 `list_toolboxes` / `activate_toolbox` 切换常用子集：
 
-- **常用**（`essential`）：`pads_status`, `logic_status`, `layout_status`, `logic_list_parts`, `layout_list_components`, `layout_list_nets`, `layout_route`, `layout_check`, `logic_draw`, `layout_save`, `logic_save`
-- **原理图**（`schematic`）：`logic_open`, `logic_list_parts`, `logic_get_part`, `logic_list_nets`, `logic_place_part`, `logic_wire`, `logic_draw`, `logic_list_sheets`
-- **布局**（`layout`）：`layout_open`, `layout_get_info`, `layout_set_outline`, `layout_list_components`, `layout_move_component`, `layout_place_component`, `layout_get_pads`
-- **布线**（`routing`）：`layout_list_nets`, `layout_get_net`, `layout_region`, `layout_route`, `layout_route_diff_pair`, `layout_unroute`, `layout_check`
-- **库**（`library`）：`list_part_types`, `get_part_type`, `list_decals`, `list_symbols`, `create_symbol`, `create_decal`, `pads_list_libraries`
-- **导出**（`export`）：`export_ascii`, `export_netlist`, `export_bom`, `export_pos`, `export_gerber`, `export_drill`, `export_pdf`, `export_dxf`, `layout_export_netlist_com`, `layout_export_rules_com`
-- **实时 COM**（`live`）：`pads_status`, `layout_live_components`, `layout_live_nets`, `layout_live_layers`, `layout_select`, `layout_integrity`
+- **essential**：`pads_status`, `logic_status`, `layout_status`, `logic_list_parts`, `layout_list_components`, `layout_list_nets`, `layout_route`, `layout_check`, `logic_draw`, `layout_save`, `logic_save`
+- **schematic**：`logic_open`, `logic_list_parts`, `logic_get_part`, `logic_list_nets`, `logic_place_part`, `logic_wire`, `logic_draw`, `logic_list_sheets`
+- **layout**：`layout_open`, `layout_get_info`, `layout_set_outline`, `layout_list_components`, `layout_move_component`, `layout_place_component`, `layout_get_pads`
+- **routing**：`layout_list_nets`, `layout_get_net`, `layout_region`, `layout_route`, `layout_route_diff_pair`, `layout_unroute`, `layout_autoroute`, `router_autoroute`, `layout_check`
+- **library**：`list_part_types`, `get_part_type`, `list_decals`, `list_symbols`, `create_symbol`, `create_decal`, `pads_list_libraries`
+- **export**：`export_ascii`, `export_netlist`, `export_bom`, `export_pos`, `export_gerber`, `export_drill`, `export_pdf`, `export_dxf`, `layout_export_netlist_com`, `layout_export_rules_com`
+- **live**：`pads_status`, `layout_live_components`, `layout_live_nets`, `layout_live_layers`, `layout_select`, `layout_integrity`
+- **router**：`router_status`, `router_open`, `router_autoroute`, `router_run_drc`, `router_get_errors`, `router_unroute`, `router_list_strategies`, `router_set_strategy`, `layout_autoroute`
 
 ## 工具明细
 
-### 发现（`discovery`，5）
+### discovery（5）
 
 #### `list_tool_categories`
 
@@ -72,7 +73,7 @@
 
 - 签名：`activate_toolbox(name: str) -> dict`
 
-### 会话（`session`，7）
+### session（8）
 
 #### `pads_status`
 
@@ -118,7 +119,13 @@
 - 签名：`layout_select(object_type: int = 9999, value: str = , select: bool = True) -> dict`
 - 别名：`select_objects`
 
-### 工程（`project`，18）
+#### `router_status`
+
+附着 PADS Router（BlazeRouter）：版本、许可证探测、活动文档与策略。
+
+- 签名：`router_status() -> dict`
+
+### project（19）
 
 #### `create_project`
 
@@ -235,7 +242,13 @@
 
 - 签名：`layout_eco_import(path: str) -> dict`
 
-### 原理图（`schematic`，12）
+#### `router_open`
+
+在 PADS Router 中打开 `.pcb`（OpenDocument / OpenDocumentNoLock）。
+
+- 签名：`router_open(path: str, no_lock: bool = False) -> dict`
+
+### schematic（12）
 
 #### `logic_list_parts`
 
@@ -313,7 +326,7 @@
 
 - 签名：`logic_draw(parts: list[dict], nets: list[dict]) -> dict`
 
-### 原理图层次（`schematic_hierarchy`，5）
+### schematic_hierarchy（5）
 
 #### `logic_list_sheets`
 
@@ -345,7 +358,7 @@
 
 - 签名：`logic_rename_sheet(sheet_id: str, name: str) -> dict`
 
-### 板框与层（`board`，16）
+### board（16）
 
 #### `layout_get_info`
 
@@ -454,7 +467,7 @@
 
 - 签名：`mgc_get_stackup() -> dict`
 
-### 器件（`component`，18）
+### component（18）
 
 #### `layout_list_components`
 
@@ -577,7 +590,7 @@
 
 - 签名：`layout_set_glued_live(ref: str, glued: bool) -> dict`
 
-### 布线（`routing`，17）
+### routing（21）
 
 #### `layout_list_nets`
 
@@ -687,11 +700,36 @@
 
 #### `router_autoroute`
 
-自动布线未在此 MCP 自动化；仅返回说明。
+菜单等价的 BlazeRouter 自动布线（Router.Run / Route）。dry_run 只列待布连接。
 
-- 签名：`router_autoroute() -> dict`
+- 签名：`router_autoroute(nets: list[str] | None = None, dry_run: bool = False) -> dict`
 
-### 规则与检查（`drc`，7）
+#### `router_unroute`
+
+对活动 BlazeRouter 文档执行 Document.Unroute。
+
+- 签名：`router_unroute() -> dict`
+
+#### `router_list_strategies`
+
+列出活动策略及其 Passes。
+
+- 签名：`router_list_strategies() -> dict`
+
+#### `router_set_strategy`
+
+按名称选择 BlazeRouter 策略（ActiveStrategy / Preference / ModelessCmd）。
+
+- 签名：`router_set_strategy(name: str) -> dict`
+
+#### `layout_autoroute`
+
+无 Router 许可时的几何多网络自动布线：网格 A* 写入 ASCII *ROUTE*，再可 layout_check。
+
+- 签名：`layout_autoroute(nets: list[str] | None = None, width: float | None = None, clearance: float | None = None, layers: list[str] | None = None, via: str = STANDARDVIA, grid: float | None = None, dry_run: bool = False) -> dict`
+- 别名：`autoroute`, `auto_route`
+
+### drc（8）
 
 #### `layout_get_rules`
 
@@ -735,11 +773,17 @@
 
 #### `router_run_drc`
 
-探测 BlazeRouter 许可 DRC；不可用时提示用 layout_check。
+运行 BlazeRouter Checker DRC（Checker.Run），返回 Errors；不可用时提示 layout_check。
 
 - 签名：`router_run_drc() -> dict`
 
-### 导出（`export`，11）
+#### `router_get_errors`
+
+只读读取 BlazeRouter Document.Errors，不重新跑检查。
+
+- 签名：`router_get_errors() -> dict`
+
+### export（11）
 
 #### `export_bom`
 
@@ -814,7 +858,7 @@
 
 - 签名：`export_ascii_sections(path: str, sections: int = -1) -> dict`
 
-### 器件库（`library`，5）
+### library（5）
 
 #### `list_part_types`
 
@@ -849,7 +893,7 @@
 - 签名：`pads_list_libraries(name: str = ) -> dict`
 - 别名：`list_pads_libraries`
 
-### 符号库（`symbol_library`，2）
+### symbol_library（2）
 
 #### `list_symbols`
 
@@ -864,7 +908,7 @@
 
 - 签名：`create_symbol(name: str, pins: list[dict]) -> dict`
 
-### 封装（`footprint`，4）
+### footprint（4）
 
 #### `create_decal`
 
@@ -891,7 +935,7 @@
 
 - 签名：`layout_apply_decal_pins() -> dict`
 
-### 装配变体（`variants`，2）
+### variants（2）
 
 #### `set_variant_dnp`
 
@@ -905,7 +949,7 @@
 
 - 签名：`export_variant_bom(variant: str) -> dict`
 
-### 校验（`validation`，4）
+### validation（4）
 
 #### `validate_layout`
 
@@ -931,4 +975,3 @@
 用 CheckASCII 在导入前检查 ASCII 文件。
 
 - 签名：`layout_check_ascii(path: str, ignore_net: str = ) -> dict`
-

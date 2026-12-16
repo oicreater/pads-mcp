@@ -925,13 +925,63 @@ def mgc_get_stackup() -> dict:
     return _svc().mgc_get_stackup()
 
 
+@padstool("session")
+def router_status() -> dict:
+    """Report BlazeRouter attach, version, license probes, active document, and strategy."""
+    return _svc().router_status()
+
+
+@padstool("project")
+def router_open(path: str, no_lock: bool = False) -> dict:
+    """Open a .pcb in PADS Router (BlazeRouter) via OpenDocument."""
+    return _svc().router_open(path, no_lock)
+
+
 @padstool("drc")
 def router_run_drc() -> dict:
-    """Probe BlazeRouter for licensed DRC. Falls back to layout_check guidance when unavailable."""
+    """Run BlazeRouter Checker DRC and return Errors. Falls back to layout_check guidance when unavailable."""
     return _svc().router_run_drc()
 
 
 @padstool("routing")
-def router_autoroute() -> dict:
-    """Autoroute via BlazeRouter is not automated here; returns guidance only."""
-    return _svc().router_autoroute()
+def router_autoroute(nets: list[str] | None = None, dry_run: bool = False) -> dict:
+    """Run PADS Router autoroute (menu-equivalent BlazeRouter). Use dry_run to inspect pending connections."""
+    return _svc().router_autoroute(nets, dry_run)
+
+
+@padstool("routing")
+def router_unroute() -> dict:
+    """Unroute copper in the active BlazeRouter document (Document.Unroute)."""
+    return _svc().router_unroute()
+
+
+@padstool("drc")
+def router_get_errors() -> dict:
+    """Read BlazeRouter document Errors without starting a new check."""
+    return _svc().router_get_errors()
+
+
+@padstool("routing")
+def router_list_strategies() -> dict:
+    """List the active BlazeRouter strategy and its passes."""
+    return _svc().router_list_strategies()
+
+
+@padstool("routing")
+def router_set_strategy(name: str) -> dict:
+    """Select a BlazeRouter strategy by name when the build exposes Preference/ModelessCmd."""
+    return _svc().router_set_strategy(name)
+
+
+@padstool("routing", ("autoroute", "auto_route"))
+def layout_autoroute(
+    nets: list[str] | None = None,
+    width: float | None = None,
+    clearance: float | None = None,
+    layers: list[str] | None = None,
+    via: str = "STANDARDVIA",
+    grid: float | None = None,
+    dry_run: bool = False,
+) -> dict:
+    """Geometric multi-net autoroute into ASCII *ROUTE* (no Router license). Prefer router_autoroute when BlazeRouter is available."""
+    return _svc().layout_autoroute(nets, width, clearance, layers, via, grid, dry_run)
