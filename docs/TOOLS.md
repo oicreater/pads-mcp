@@ -1,6 +1,6 @@
 # PADS MCP 工具一览
 
-共 **98** 个工具。坐标单位为毫米，Y 向上。
+共 **98** 个工具。坐标单位为毫米，Y 向上。中文说明见 [TOOLS.zh.md](TOOLS.zh.md)。
 
 对话里可先调用 `search_tools` / `list_tool_categories` / `get_category_tools` 再选工具。
 `search_tools` 也认 KiCad 别名（例如 `route_trace` → `layout_route`）。
