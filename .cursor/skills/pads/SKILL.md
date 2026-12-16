@@ -1,12 +1,14 @@
 ---
-name: pads-mcp
+name: pads
 description: >-
-  Drive PADS Logic and PADS Layout through the Cursor MCP server named "pads".
-  Use when the user mentions PADS, PowerPCB, PowerLogic, pads-mcp, /pads-mcp,
-  or asks to place, move, route, check, or export a PADS schematic or PCB.
+  PADS MCP: drive PADS Logic and PADS Layout through the Cursor MCP server
+  named "pads". Use when the user mentions PADS MCP, PADS, PowerPCB,
+  PowerLogic, pads-mcp, /pads, or asks to place, move, route, check, or
+  export a PADS schematic or PCB.
 metadata:
   surfaces:
     - ide
+  displayName: PADS MCP
 ---
 
 # PADS MCP
@@ -19,7 +21,7 @@ Do not use other EDA MCP servers (for example KiCad) for PADS tasks.
 
 ## When this skill applies
 
-- User says `/pads-mcp`, 「用 pads MCP」, PADS, PowerPCB, PowerLogic, or pads-mcp
+- User says `/pads`, 「用 PADS MCP」, PADS, PowerPCB, PowerLogic, or pads-mcp
 - User wants schematic or PCB actions on a machine that runs PADS VX
 
 ## Preconditions
@@ -41,7 +43,7 @@ Do not use other EDA MCP servers (for example KiCad) for PADS tasks.
 
 1. Call `pads_status` once at the start of a PADS task. Confirm `backend` is `com` (or memory only when the user asked for offline fixtures) and the expected Logic/Layout document is open.
 2. If unsure which tool to use, call `search_tools` with a short query, or `get_category_tools` for one category. Full reference: `docs/TOOLS.md` in the pads-mcp repo.
-3. Prefer toolbox presets when the task matches: `activate_toolbox` with `essential`, `schematic`, `layout`, `routing`, `library`, or `export`.
+3. Prefer toolbox presets when the task matches: `activate_toolbox` with `essential`, `schematic`, `layout`, `routing`, `library`, `export`, or `router`.
 4. Make the smallest tool calls that finish the ask. Re-read with list/get tools after writes when the user needs confirmation.
 5. On ASCII/import failures, report the error and history rollback; do not retry blindly with larger edits.
 
@@ -75,7 +77,7 @@ KiCad-style names work in `search_tools` (for example `route_trace` → `layout_
 
 In Cursor chat (Agent mode):
 
-- `/pads-mcp` then the task, or
-- 「用 pads MCP：…」
+- `/pads` then the task, or
+- 「用 PADS MCP：…」
 
-Example: `/pads-mcp 先 pads_status，再列出板上所有器件`
+Example: `/pads 先 pads_status，再列出板上所有器件`
