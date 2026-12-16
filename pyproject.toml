@@ -7,7 +7,9 @@ requires-python = ">=3.10"
 dependencies = ["mcp>=1.2"]
 
 [project.optional-dependencies]
-windows = ["pywin32", "pillow"]
+# cryptography 45+ often has no win32 wheel and fails to build on 32-bit Python,
+# which PADS COM requires. Pin a release that still ships win32 wheels.
+windows = ["pywin32", "pillow", "cryptography>=41,<45"]
 dev = ["pytest"]
 
 [project.scripts]

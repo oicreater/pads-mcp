@@ -17,6 +17,8 @@ py -3-32 -m pip install -e ".[windows]"
 py -3-32 -m pads_mcp
 ```
 
+`.[windows]` 会带上仍有 win32 wheel 的 `cryptography`（`<45`）。不要先装到 45 及以上，否则 32 位 pip 会去源码编译并因缺少 `i686-pc-windows-msvc` 失败。
+
 Cursor 的 MCP 配置把 `command` 指到那个 32 位解释器：
 
 ```json
