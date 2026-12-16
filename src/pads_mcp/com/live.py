@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import sys
 import tempfile
 import threading
 from concurrent.futures import Future
@@ -21,11 +22,38 @@ from pads_mcp.ascii.logic_doc import LogicDoc
 from pads_mcp.com.memory import MemorySession
 from pads_mcp.errors import PadsError, TransactionError
 
-# PADS parameterized coordinates. 4 is metric on the builds this server
-# targets; override with PADS_COM_UNIT_MM if a type library uses another index.
+# PADS VX.2.3 type library: ppcbUnitMetric and plogUnitMetric are both 4.
 UNIT_MM = int(os.environ.get("PADS_COM_UNIT_MM", "4"))
-PROG_LAYOUT = os.environ.get("PADS_LAYOUT_PROGID", "PowerPCB.Application")
-PROG_LOGIC = os.environ.get("PADS_LOGIC_PROGID", "PowerLogic.Application")
+# CurVer on that install is PowerPCB.Application.62 / PowerLogic.Application.62.
+# The unversioned ProgID is tried first so older releases still attach.
+_LAYOUT_IDS = ("PowerPCB.Application", "PowerPCB.Application.62")
+_LOGIC_IDS = ("PowerLogic.Application", "PowerLogic.Application.62")
+
+
+def process_bits() -> int:
+    return 64 if sys.maxsize > 2**32 else 32
+
+
+def progids(kind: str) -> list[str]:
+    override = os.environ.get("PADS_LAYOUT_PROGID" if kind == "layout" else "PADS_LOGIC_PROGID")
+    defaults = _LAYOUT_IDS if kind == "layout" else _LOGIC_IDS
+    ordered = [override, *defaults] if override else list(defaults)
+    seen: list[str] = []
+    for item in ordered:
+        if item and item not in seen:
+            seen.append(item)
+    return seen
+
+
+def require_com_bitness() -> None:
+    if process_bits() == 32 or os.environ.get("PADS_ALLOW_64BIT") == "1":
+        return
+    raise PadsError(
+        "PADS VX.2.3 exposes a 32-bit COM server "
+        "(PowerPCB.Application.62 / PowerLogic.Application.62). "
+        "This Python is 64-bit, so GetActiveObject fails with MK_E_UNAVAILABLE. "
+        "Install 32-bit Python and point the MCP command at it, for example py -3-32."
+    )
 
 
 class LiveSession(MemorySession):
@@ -37,6 +65,7 @@ class LiveSession(MemorySession):
         super().__init__()
         if os.name != "nt":
             raise PadsError("PADS COM is only available on Windows")
+        require_com_bitness()
         import pythoncom
         import win32com.client
 
@@ -79,11 +108,12 @@ class LiveSession(MemorySession):
 
     def status(self) -> dict:
         def read():
-            layout = self._attach(PROG_LAYOUT, launch=False)
-            logic = self._attach(PROG_LOGIC, launch=False)
+            layout = self._attach("layout", launch=False)
+            logic = self._attach("logic", launch=False)
             return {
                 "backend": self.kind,
                 "platform": "windows",
+                "python_bits": process_bits(),
                 "unit_mm_index": UNIT_MM,
                 "layout_running": layout is not None,
                 "logic_running": logic is not None,
@@ -194,7 +224,7 @@ class LiveSession(MemorySession):
                 _save_as(doc, path)
                 return path
             doc.Save()
-            return _doc_name(self._attach(PROG_LAYOUT, launch=False)) or ""
+            return _doc_name(self._attach("layout", launch=False)) or ""
 
         return self.call(apply)
 
@@ -205,7 +235,7 @@ class LiveSession(MemorySession):
                 _save_as(doc, path)
                 return path
             doc.Save()
-            return _doc_name(self._attach(PROG_LOGIC, launch=False)) or ""
+            return _doc_name(self._attach("logic", launch=False)) or ""
 
         return self.call(apply)
 
@@ -226,12 +256,16 @@ class LiveSession(MemorySession):
         self.call(lambda: self._open("logic", target))
         return self.refresh_logic()
 
-    def _attach(self, prog_id: str, launch: bool):
-        try:
-            return self._client.GetActiveObject(prog_id)
-        except Exception:
-            if not launch:
-                return None
+    def _attach(self, kind: str, launch: bool):
+        errors: list[str] = []
+        for prog_id in progids(kind):
+            try:
+                return self._client.GetActiveObject(prog_id)
+            except Exception as exc:
+                errors.append(f"GetActiveObject {prog_id}: {exc}")
+        if not launch:
+            return None
+        for prog_id in progids(kind):
             try:
                 app = self._client.Dispatch(prog_id)
                 try:
@@ -240,11 +274,11 @@ class LiveSession(MemorySession):
                     pass
                 return app
             except Exception as exc:
-                raise PadsError(f"cannot start {prog_id}: {exc}") from exc
+                errors.append(f"Dispatch {prog_id}: {exc}")
+        raise PadsError("cannot attach to PADS " + kind + ": " + "; ".join(errors))
 
     def _application(self, kind: str):
-        prog = PROG_LAYOUT if kind == "layout" else PROG_LOGIC
-        app = self._attach(prog, launch=True)
+        app = self._attach(kind, launch=True)
         if kind == "layout":
             self._layout_app = app
         else:
@@ -263,7 +297,7 @@ class LiveSession(MemorySession):
         path = _doc_name(self._application(kind))
         handle = tempfile.NamedTemporaryFile(suffix=".asc", delete=False)
         handle.close()
-        _export_ascii(doc, handle.name)
+        _export_ascii(doc, handle.name, kind)
         text = Path(handle.name).read_text(encoding="utf-8", errors="replace")
         if "PADS-" not in text.upper() and "*PART*" not in text.upper():
             raise PadsError(f"PADS {kind} did not export ASCII to {handle.name}")
@@ -390,24 +424,24 @@ def _save_as(doc, path: str) -> None:
     raise PadsError(f"PADS could not save {path}: {last}")
 
 
-def _export_ascii(doc, path: str) -> None:
+def _export_ascii(doc, path: str, kind: str) -> None:
+    """Call the type-library ExportASCII.
+
+    Layout is ExportASCII(Name, sections=-1, ver=0, expandAttrs=0).
+    Logic is ExportASCII(Name, ver=0). There is no Document.Export member.
+    """
+    method = getattr(doc, "ExportASCII", None) or getattr(doc, "ExportAscii", None)
     attempts = []
-    for name in ("ExportASCII", "ExportAscii", "Export"):
-        method = getattr(doc, name, None)
-        if method is None:
-            continue
-        for args in ((path,), (path, "ascii"), (path, 1)):
+    signatures = [(path, -1, 0, 0), (path,)] if kind == "layout" else [(path, 0), (path,)]
+    if method is not None:
+        for args in signatures:
             try:
                 method(*args)
                 if os.path.exists(path) and os.path.getsize(path) > 0:
                     return
             except Exception as exc:
-                attempts.append(f"{name}{args}: {exc}")
-    try:
-        doc.SaveAs(path)
-        if os.path.exists(path) and os.path.getsize(path) > 0:
-            return
-    except Exception as exc:
-        attempts.append(f"SaveAs: {exc}")
-    detail = "; ".join(attempts) or "no export method on the document"
+                attempts.append(f"ExportASCII{args}: {exc}")
+    else:
+        attempts.append("ExportASCII is missing")
+    detail = "; ".join(attempts)
     raise PadsError(f"PADS ASCII export failed: {detail}")

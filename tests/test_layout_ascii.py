@@ -14,6 +14,15 @@ def _service():
     return PadsService(MemorySession())
 
 
+def test_vx23_progids_and_metric_unit():
+    from pads_mcp.com.live import UNIT_MM, process_bits, progids
+
+    assert UNIT_MM == 4
+    assert progids("layout")[:2] == ["PowerPCB.Application", "PowerPCB.Application.62"]
+    assert progids("logic")[:2] == ["PowerLogic.Application", "PowerLogic.Application.62"]
+    assert process_bits() in {32, 64}
+
+
 def test_basic_units_match_pads_spec():
     assert math.isclose(to_mm(457200, "BASIC"), 0.3048, rel_tol=1e-9)
     assert math.isclose(to_mm(381000, "BASIC"), 0.254, rel_tol=1e-9)

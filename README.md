@@ -10,25 +10,29 @@ AI 客户端 ⇄ pads-mcp (stdio) ⇄ COM 或 ASCII ⇄ PADS Logic / PADS Layout
 
 ## 安装
 
+已在 PADS VX.2.3 上对过类型库。COM 服务器是 32 位的（`PowerPCB.Application.62`、`PowerLogic.Application.62`，安装目录 `C:\MentorGraphics\PADSVX.2.3`）。64 位 Python 调用 `GetActiveObject` 会得到 `MK_E_UNAVAILABLE`，所以 MCP 进程要用 32 位 Python。
+
 ```powershell
-pip install -e ".[windows]"
-python -m pads_mcp
+py -3-32 -m pip install -e ".[windows]"
+py -3-32 -m pads_mcp
 ```
 
-Cursor 的 MCP 配置：
+Cursor 的 MCP 配置把 `command` 指到那个 32 位解释器：
 
 ```json
 {
   "mcpServers": {
     "pads": {
-      "command": "python",
-      "args": ["-m", "pads_mcp"]
+      "command": "py",
+      "args": ["-3-32", "-m", "pads_mcp"]
     }
   }
 }
 ```
 
-坐标对模型一律是毫米，Y 向上。PADS 文件内部的 BASIC 单位按 1 mm = 1 500 000 换算（12 mil 间距是 457200）。
+先打开 PADS，再连上服务。坐标单位用类型库里的 `ppcbUnitMetric` / `plogUnitMetric`，序号是 4。对模型暴露的坐标一律是毫米，Y 向上。文件里的 BASIC 单位按 1 mm = 1 500 000 换算（12 mil 间距是 457200）。
+
+ASCII 导出调用的是 `Document.ExportASCII`：Layout 为 `(路径, sections=-1, ver=0, expandAttrs=0)`，Logic 为 `(路径, ver=0)`。打开文件用 `Application.OpenDocument`。
 
 ## 两类写操作
 
