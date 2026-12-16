@@ -1,0 +1,6 @@
+{
+  "name": "RES0402",
+  "decal": "0402",
+  "pins": ["1", "2"],
+  "description": "0402 resistor"
+}

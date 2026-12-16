@@ -1,0 +1,26 @@
+[project]
+name = "pads-mcp"
+version = "0.1.0"
+description = "MCP server that drives PADS Logic and PADS Layout through COM and ASCII."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["mcp>=1.2"]
+
+[project.optional-dependencies]
+# cryptography 45+ often has no win32 wheel and fails to build on 32-bit Python,
+# which PADS COM requires. Pin a release that still ships win32 wheels.
+windows = ["pywin32", "pillow", "cryptography>=41,<45"]
+dev = ["pytest"]
+
+[project.scripts]
+pads-mcp = "pads_mcp.server:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
